@@ -559,6 +559,6 @@ export function describe(s, renderer) {
     nearby: interactions
       .filter((a) => Math.hypot(s.x - a.x, s.z - a.z) < 13)
       .map((a) => [a.id, +a.x.toFixed(1), +a.z.toFixed(1)]),
-    render: renderer.info.render,
+    render: { ...renderer.info.render, frame: s.frame, quality: s.low ? 'fast' : 'fine' },
   })
 }

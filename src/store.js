@@ -60,8 +60,8 @@ const brand = painted(
     lettering(c, 'HARU MART', 1194, 99, 55, jade, 900, 'sans-serif', 342)
     lettering(c, 'OPEN   24 H', 1194, 157, 39, '#df5b23', 800)
   },
-  0.34,
-  1.4,
+  0.28,
+  0.78,
 )
 const products = [
   '#c92936',

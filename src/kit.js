@@ -146,7 +146,7 @@ let origin = V(),
   cs = 1,
   sn = 0,
   root = scene
-const local = (x, y, z) => V(origin.x + x * cs + z * sn, origin.y + y, origin.z + z * cs - x * sn)
+export const local = (x, y, z) => V(origin.x + x * cs + z * sn, origin.y + y, origin.z + z * cs - x * sn)
 export function at(x, y, z, rot, fn) {
   const o = origin,
     a = angle
@@ -188,6 +188,36 @@ function batch(mat, pos) {
   let b = batches.get(key)
   if (!b) batches.set(key, (b = { p: [], n: [], c: [], uv: [], i: [], mat }))
   return b
+}
+// A continuous tapered tube, with the cross section transported along a branch.
+// The connected rings keep bark grain and normals continuous across bends.
+export function branch(points, radii, material, tint, sides) {
+  const b = batch(material, points[0])
+  const color = new T.Color(tint)
+  const axis = V(),
+    tangent = V(1, 0, 0),
+    bitangent = V(),
+    n = V()
+  let length = 0
+  for (let i = 0; i < points.length; i++) {
+    const p = points[i]
+    if (i) length += p.distanceTo(points[i - 1])
+    axis.subVectors(points[Math.min(i + 1, points.length - 1)], points[Math.max(0, i - 1)]).normalize()
+    if (Math.abs(tangent.dot(axis)) > 0.99) tangent.set(0, 0, 1)
+    bitangent.crossVectors(axis, tangent).normalize()
+    tangent.crossVectors(bitangent, axis).normalize()
+    for (let j = 0; j <= sides; j++) {
+      const a = (TAU * j) / sides,
+        r = radii[i] * (1 + 0.05 * sin(a * 3 + i * 0.48) + 0.037 * cos(a * 5))
+      n.copy(tangent).multiplyScalar(cos(a)).addScaledVector(bitangent, sin(a))
+      const k = b.p.length / 3
+      b.p.push(p.x + n.x * r, p.y + n.y * r, p.z + n.z * r)
+      b.n.push(n.x, n.y, n.z)
+      b.c.push(color.r, color.g, color.b)
+      if (material.map) b.uv.push(j / sides, length * 0.71)
+      if (i && j) b.i.push(k - sides - 2, k - sides - 1, k, k - sides - 2, k, k - 1)
+    }
+  }
 }
 export function flush() {
   for (const { p, n, c, uv, i, mat } of batches.values()) {
@@ -372,7 +402,9 @@ const halo = new T.SpriteMaterial({
   opacity: 0.25,
   depthWrite: false,
 })
+export const lampLocations = []
 export function lamp(x, y, z, w) {
+  if (root === scene) lampLocations.push(local(x, y, z))
   const s = new T.Sprite(halo)
   s.position.copy(local(x, y, z))
   s.scale.set(w, w, 1)

@@ -1,5 +1,8 @@
 import * as T from 'three'
+import { cherry } from './sakura.js'
 import {
+  local,
+  smallDevice,
   lump,
   rod,
   plane,
@@ -20,7 +23,7 @@ import {
   glowMat,
   clamp,
 } from './kit.js'
-function foliage(isPink) {
+function foliage() {
   const map = texture(
     canvas(384, 384, (c, w, h) => {
       function petal(x, y, r, col) {
@@ -29,9 +32,7 @@ function foliage(isPink) {
         c.ellipse(x, y, r, r * rnd(0.45, 1.05), rnd(0, pi), 0, TAU)
         c.fill()
       }
-      const shades = isPink
-        ? ['#ffbed1', '#ffc9d9', '#ffe0ec', '#fff3f3', '#ffdeeb']
-        : ['#739354', '#94b857', '#b9d760', '#e6eb8b', '#acd866']
+      const shades = ['#739354', '#94b857', '#b9d760', '#e6eb8b', '#acd866']
       for (let j = 0; j < 135; j++) {
         const a = rnd(0, TAU),
           rr = 145 * Math.sqrt(rnd()),
@@ -48,11 +49,6 @@ function foliage(isPink) {
           let col =
             shades[clamp(idx + (yy < y ? 1 : 0) + (rnd() < 0.23 ? 1 : 0) - (rnd() < 0.2 ? 1 : 0), 0, 4)]
           petal(xx, yy, rnd(2, 7), col)
-          if (isPink && rnd() < 0.18) {
-            for (let m = 0; m < 5; m++)
-              petal(xx + cos(m * 1.257) * 4, yy + sin(m * 1.257) * 4, 3.3, '#fff4f8')
-            petal(xx, yy, 2.4, '#fa99ac')
-          }
         }
       }
     }),
@@ -74,20 +70,19 @@ function foliage(isPink) {
   }
   return m
 }
-const bloom = foliage(true),
-  leaves = foliage(false)
+const leaves = foliage()
 export const trees = []
 export function tree(x, z, size = 1, pink = true, base = 0) {
-  trees.push({ x, z, size, pink })
-  const trunk = pick(['#51383c', '#5b4240', '#503c3b', '#684642'])
-  const m = pink ? bloom : leaves
-  const shadeColors = pink
-    ? ['#d6759e', '#f69cbd', '#ffbad3', '#ffe4ef', '#fff7f9']
-    : ['#4a7151', '#7ca860', '#aacc77', '#d5ef9f', '#e0ffb3']
+  const center = local(x, base, z)
+  trees.push({ x: center.x, z: center.z, size, pink })
+  const m = leaves
+  const shadeColors = ['#4a7151', '#7ca860', '#aacc77', '#d5ef9f', '#e0ffb3']
   at(x, base, z, rnd(-0.1, 0.1), () => {
     let s = size
     shade(0, 0, s * 2.9, s * 2.55, 0.029)
     collider(0, 0, 0.48 * s, 0.48 * s, 'tree')
+    if (pink) return cherry(size)
+    const trunk = pick(['#51383c', '#5b4240', '#503c3b', '#684642'])
     for (let i = 0; i < 6; i++)
       rod([0, 0.53 * s, 0], [cos(i) * 0.56 * s, 0, sin(i) * 0.56 * s], 0.185 * s, trunk, 0.033 * s)
     let a = [rnd(-0.26, 0.26) * s, 1.4 * s, rnd(-0.22, 0.22) * s],
@@ -230,41 +225,96 @@ export function pine(x, z, s) {
     )
   }
 }
+const petalInks = ['#ff94b3', '#ffb9d8', '#fff5ef', '#ffd8e4', '#fff3f7']
+// A split tip and an off-axis fold catch small highlights as a petal tumbles.
+function petalShape(fold) {
+  const g = new T.BufferGeometry()
+  g.setAttribute(
+    'position',
+    new T.Float32BufferAttribute(
+      [
+        0,
+        0,
+        fold,
+        0,
+        -0.84,
+        0,
+        0.41,
+        -0.27,
+        0.02,
+        0.51,
+        0.32,
+        -0.03,
+        0.24,
+        0.79,
+        0.04,
+        0.01,
+        0.6,
+        0.08,
+        -0.23,
+        0.78,
+        0.07,
+        -0.51,
+        0.37,
+        0.02,
+        -0.41,
+        -0.24,
+        0.01,
+      ],
+      3,
+    ),
+  )
+  g.setIndex(Array.from({ length: 8 }, (_, i) => [0, i + 1, ((i + 1) % 8) + 1]).flat())
+  g.computeVertexNormals()
+  return g
+}
 export function scatter() {
-  // Accumulation on curbs and under the trees.
-  const petal = new T.CircleGeometry(1, 5)
+  const petal = smallDevice ? new T.CircleGeometry(0.71, 5) : petalShape(0.084)
   petal.rotateX(-pi / 2)
-  const acc = []
+  const cells = new Map()
+  const outsideStore = (x, z) => x < -13.9 || x > -4.09 || z < 0 || z > 6.86
+  function add(x, z) {
+    if ((x < -23 && x > -31) || z < -40 || !outsideStore(x, z)) return
+    let y = Math.abs(Math.abs(x) - 3.125) < 0.083 ? 0.085 : 0.024
+    const key = Math.floor(x / 22) + ',' + Math.floor(z / 22)
+    if (!cells.has(key)) cells.set(key, [])
+    cells.get(key).push([x, y, z])
+  }
+  // Let wind gather fallen blossoms in loose crescents by roots and drains.
   for (const t of trees)
     if (t.pink) {
-      for (let i = 0; i < 238; i++) {
-        const theta = i * 2.4,
-          r = rnd(0.3, 4.65) * t.size
-        let x = t.x + cos(theta) * r,
-          z = t.z + sin(theta) * r
-        if ((x < -23 && x > -31) || z < -40) continue
-        acc.push([x, z])
+      for (let j = 0; j < (smallDevice ? 13 : 23); j++) {
+        const angle = j * 2.4,
+          r = (0.35 + 4.32 * rnd() ** 1.63) * t.size
+        const cx = t.x + cos(angle) * r + 0.22,
+          cz = t.z + sin(angle) * r
+        const width = rnd(0.13, 0.97)
+        for (let i = 0; i < 15; i++) add(cx + rnd(-width, width), cz + rnd(-0.46, 0.46) * width)
       }
     }
-  for (let j of [-1, 1])
-    for (let i = 0; i < 1060; i++) {
-      let z = rnd(-38, 48)
-      acc.push([j * (2.81 + rnd(-1, 1) ** 3 * 1.7 + sin(z * 1.3) * 0.17), z])
+  for (let side of [-1, 1])
+    for (let j = 0; j < 148; j++) {
+      const cz = rnd(-38, 48),
+        cx = side * (2.91 + rnd(-0.44, 0.079))
+      for (let k = 0; k < 14; k++) add(cx + rnd(-1, 1) ** 3 * 1.03, cz + rnd(-0.57, 0.57))
     }
-  const inst = new T.InstancedMesh(petal, new T.MeshLambertMaterial(), acc.length)
-  const ob = new T.Object3D()
-  for (let i = 0; i < acc.length; i++) {
-    const [x, z] = acc[i]
-    ob.position.set(x, rnd(0.026, 0.042), z)
-    ob.rotation.y = rnd(0, TAU)
-    let k = rnd(0.016, 0.06)
-    ob.scale.set(k, 1, k * rnd(0.44, 0.8))
-    ob.updateMatrix()
-    inst.setMatrixAt(i, ob.matrix)
-    inst.setColorAt(i, new T.Color(pick(['#fff4f5', '#ffbbda', '#ff9ab8', '#ffe1ed'])))
+  const mat = new T.MeshLambertMaterial(),
+    ob = new T.Object3D()
+  for (const acc of cells.values()) {
+    const inst = new T.InstancedMesh(petal, mat, acc.length)
+    for (let i = 0; i < acc.length; i++) {
+      const [x, y, z] = acc[i]
+      ob.position.set(x, y + rnd(0.003, 0.009), z)
+      ob.rotation.y = rnd(0, TAU)
+      let k = rnd(0.027, 0.061)
+      ob.scale.set(k, k, k * rnd(0.78, 1.27))
+      ob.updateMatrix()
+      inst.setMatrixAt(i, ob.matrix)
+      inst.setColorAt(i, new T.Color(pick(petalInks)))
+    }
+    inst.receiveShadow = true
+    scene.add(inst)
   }
-  inst.receiveShadow = true
-  scene.add(inst)
 }
 export function gulls() {
   // Articulated wings across the bay.
@@ -305,38 +355,100 @@ export function gulls() {
   }
 }
 export function petals() {
-  const shape = new T.Shape()
-  shape.moveTo(0, -0.77)
-  shape.bezierCurveTo(-0.34, -0.51, -0.93, 0.42, -0.22, 0.77)
-  shape.lineTo(0, 0.61)
-  shape.lineTo(0.18, 0.78)
-  shape.bezierCurveTo(0.92, 0.44, 0.4, -0.51, 0, -0.77)
-  const g = new T.ShapeGeometry(shape, 4),
-    m = glowMat(0.47, 0.35, { side: T.DoubleSide, vertexColors: false })
-  const count = 880,
-    mesh = new T.InstancedMesh(g, m, count),
-    obj = new T.Object3D()
-  mesh.frustumCulled = false
-  const a = Array.from({ length: count }, (_, i) => {
-    mesh.setColorAt(i, new T.Color(pick(['#ff88b1', '#ffb9d8', '#ffedec', '#ffcce1'])))
-    return [rnd(0, 32), rnd(0, 10), rnd(0, 32), rnd(0.5, 1.18), rnd(0.025, 0.065)]
-  })
-  scene.add(mesh)
-  const wrap = (x, n) => x - Math.floor(x / n + 0.5) * n
-  return (time, pos) => {
+  const motion = { value: 0 },
+    viewer = { value: new T.Vector3() },
+    trainZ = { value: 0 }
+  const make = (count, water) => {
+    const g = petalShape(water ? 0.056 : 0.296)
+    if (water) g.rotateX(-pi / 2)
+    const m = glowMat(water ? 0.23 : 0.39, water ? 0.24 : 0.28, {
+      side: T.DoubleSide,
+      vertexColors: false,
+    })
+    const field = new T.InstancedMesh(g, m, count)
+    const params = new T.InstancedBufferAttribute(new Float32Array(count * 4), 4)
+    g.setAttribute('flake', params)
+    const obj = new T.Object3D()
     for (let i = 0; i < count; i++) {
-      let [x, y, z, f, s] = a[i],
-        t = time * f
-      obj.position.set(
-        pos.x + wrap(x + t * 0.86 + sin(t * 1.49 + z) * 0.78 - pos.x, 32),
-        4.87 + wrap(y - t * 0.735 + 0.29 * cos(x + t * 2), 10),
-        pos.z + wrap(z + t * 0.36 + 0.52 * cos(t * 1.94 + x) - pos.z, 32),
-      )
-      obj.rotation.set(i + t * 2.5, z + t * 1.62, t * 2.26 + sin(i + t))
-      obj.scale.setScalar(s)
-      obj.updateMatrix()
-      mesh.setMatrixAt(i, obj.matrix)
+      if (water) {
+        const cluster = Math.floor(i / 9) * 2.399
+        params.setXYZW(
+          i,
+          -27 + 3.46 * sin(cluster) + rnd(-0.206, 0.206),
+          rnd(-0.25, 0.25),
+          cluster * 4.75 + rnd(-0.74, 0.74),
+          rnd(0.032, 0.067),
+        )
+      } else {
+        params.setXYZW(i, rnd(0, 32), rnd(0, 10), rnd(0, 32), rnd(0.026, 0.059))
+        obj.rotation.set(rnd(0, TAU), rnd(0, TAU), rnd(0, TAU))
+        obj.updateMatrix()
+      }
+      field.setMatrixAt(i, obj.matrix)
+      field.setColorAt(i, new T.Color(pick(petalInks)))
     }
-    mesh.instanceMatrix.needsUpdate = true
+    const base = m.onBeforeCompile
+    m.customProgramCacheKey = () => (water ? 'floating' : 'falling')
+    m.onBeforeCompile = (shader) => {
+      base(shader)
+      Object.assign(shader.uniforms, { motion, viewer, trainZ })
+      const header = `
+        attribute vec4 flake;
+        uniform float motion,trainZ;
+        uniform vec3 viewer;
+        mat2 turn(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
+      `
+      const drift = `
+        vec3 p=flake.xyz;
+        p.x+=.104*sin(p.z*.52+motion*1.3);
+        p.z=mod(p.z-motion*.29+41.,89.)-41.;
+        p.y=-1.084+.006*sin(motion*2.7+p.y*8.+p.z);
+        vec3 transformed=position*flake.w;
+        transformed.xz=turn(motion*.49+flake.z*1.483)*transformed.xz;
+        transformed+=p;
+      `
+      const wind = `
+        float t=motion*(.56+.056*flake.y);
+        float gust=sin(motion*.83+flake.z*.19)*.61+.36*sin(motion*1.9+flake.x*.22);
+        float turnRate=t*2.73+gust;
+        vec3 objectNormal=normal;
+        objectNormal.xy=turn(turnRate)*objectNormal.xy;
+        objectNormal.yz=turn(t*1.94)*objectNormal.yz;
+      `
+      const fall = `
+        vec3 p=flake.xyz;
+        p.x+=t*.83+.75*sin(t*1.68+p.z)+gust;
+        p.z+=t*.39+.52*cos(t*1.94+flake.x)+.45*gust;
+        p.xz=viewer.xz+mod(p.xz-viewer.xz+16.,32.)-16.;
+        bool canal=(p.x>-31.&&p.x< -23.)||p.z< -41.;
+        float elevation=mod(flake.y-t*.78+.27*cos(flake.x+t*2.1),10.);
+        p.y=elevation-(canal?1.1:0.);
+        vec3 diff=p-viewer;
+        float scale=flake.w*smoothstep(.34,1.34,length(diff))*(1.-smoothstep(12.,16.,length(diff.xz)))*smoothstep(.01,.28,elevation);
+        if((p.x> -13.88&&p.x< -4.14&&p.z<6.91&&p.z>-.21&&p.y<4.19)||
+           (abs(p.x-5.73)<1.42&&abs(p.z-trainZ)<10.57&&p.y<3.26))scale=0.;
+        vec3 transformed=position*scale;
+        transformed.xy=turn(turnRate)*transformed.xy;
+        transformed.yz=turn(t*1.94)*transformed.yz;
+        transformed+=transpose(mat3(instanceMatrix))*p;
+      `
+      shader.vertexShader =
+        header + shader.vertexShader.replace('#include <begin_vertex>', water ? drift : fall)
+      if (!water) shader.vertexShader = shader.vertexShader.replace('#include <beginnormal_vertex>', wind)
+    }
+    field.frustumCulled = false
+    field.receiveShadow = true
+    scene.add(field)
+    return field
+  }
+  const airborne = make(1610, false),
+    afloat = make(1620, true)
+  return (s, pos) => {
+    viewer.value.copy(pos)
+    motion.value = s.t * (s.quietMotion ? 0.28 : 1)
+    trainZ.value = s.rail.z
+    airborne.count = s.low ? 890 : 1610
+    afloat.visible = Math.abs(pos.x + 27) < 21
+    afloat.count = s.low ? 820 : 1620
   }
 }

@@ -83,7 +83,7 @@ canvas:active {
 }
 #light {
   background:
-    radial-gradient(ellipse at 90% 1%, #fff8da43 0, transparent 49%),
+    radial-gradient(ellipse at 90% 1%, #fff8da19 0, transparent 49%),
     linear-gradient(5deg, #ffdba708, transparent 45%);
   mix-blend-mode: screen;
 }

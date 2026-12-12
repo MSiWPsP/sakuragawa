@@ -1,12 +1,14 @@
 import * as T from 'three'
-import { scene, flush, clamp, sin, effects } from './kit.js'
+import { scene, flush, clamp, sin, effects, lampLocations } from './kit.js'
 import { atmosphere, sun, reflect } from './sky.js'
+import { plantCrowns } from './sakura.js'
 import { street } from './street.js'
-import { petals, scatter, gulls } from './nature.js'
+import { lightingPipeline, bakeLamplight } from './light.js'
+import { petals, scatter, gulls, trees } from './nature.js'
 import { places } from './places.js'
 import { lots } from './houses.js'
 import { store } from './store.js'
-import { railway, train, cabin } from './rail.js'
+import { railway, train, cabin, railX } from './rail.js'
 import { walk, describe } from './walk.js'
 import { audio } from './sound.js'
 import { controls } from './ui.js'
@@ -32,6 +34,7 @@ function start() {
   places()
   flush()
   railway()
+  const crowns = plantCrowns()
   scatter()
   flush()
   const tram = train(),
@@ -39,6 +42,10 @@ function start() {
   for (let car of [tram, interior]) car.traverse((mesh) => (mesh.castShadow = false))
   const flakes = petals(),
     flock = gulls()
+  const lighting = lightingPipeline(renderer, camera, crowns),
+    lamplight = bakeLamplight(lampLocations, trees, railX, crowns)
+  renderer.info.autoReset = false
+  let frameNumber = 0
   const game = walk(screen),
     s = game.s,
     ui = controls(game)
@@ -58,6 +65,7 @@ function start() {
       ),
     )
     renderer.setSize(innerWidth, innerHeight, false)
+    lighting.resize(s.low)
     const size = Math.min(renderer.capabilities.maxTextureSize, s.low ? 2048 : 4096)
     if (sun.shadow.mapSize.x !== size) {
       sun.shadow.mapSize.set(size, size)
@@ -80,12 +88,16 @@ function start() {
     tram.position.z = interior.position.z = s.rail.z
     tram.visible = s.mode !== 'ride'
     interior.visible = !tram.visible
-    for (let update of effects) update(s)
+    renderer.info.reset()
+    s.frame = ++frameNumber
     atmosphere(s.t, camera, s.clock, renderer)
-    flakes(s.t, camera.position)
+    lamplight(s)
+    for (let update of effects) update(s)
+    flakes(s, camera.position)
     flock(s.t)
+    crowns.prepare(renderer, s)
     reflect(renderer, camera, s)
-    renderer.render(scene, camera)
+    lighting.render(s)
     ui()
   }
   function advance(dt) {

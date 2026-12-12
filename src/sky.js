@@ -186,7 +186,7 @@ const sky = new T.Mesh(
   float dt=distance(d,sun);
   vec2 stars=vec2(a,y)*132.;
   col+=night*night*step(.993,hash(floor(stars)))*(1.-smoothstep(.0,.28,length(fract(stars)-.5)))*smoothstep(.12,.44,y);
-  col+=vec3(1.,.74,.45)*(.16/(.05+dt*6.)+(1.-smoothstep(.031,.039,dt))*3.);
+  col+=vec3(1.,.74,.45)*(.21/(.05+dt*6.)+(1.-smoothstep(.031,.039,dt))*3.);
   vec4 clouds=texture2D(cloud,vec2(.5+a/6.2832+time*.00043,(y+.015)*1.18));
   col=mix(col,clouds.rgb*wash,clouds.a*.91*(1.-smoothstep(.66,.9,y)));
   vec2 uv=vec2(.5+(a-.116)/.986,(y+.017)*2.84);
@@ -245,6 +245,13 @@ const water = new T.ShaderMaterial({
    col*=1.-.34*bank*river;
    col=mix(col,refl*vec3(.88,.94,.99),reflectionWeight*mix(.31,.61,river)*(.83+.17*n));
    col+=wash*(.042*smoothstep(.54,.62,n)+.105*smoothstep(.68,.71,n)+.54*smoothstep(.8,.875,n));
+   // The band of reflected light narrows as the eye approaches water level.
+   vec3 toEye=normalize(cameraPosition-pos);
+   vec3 rippleNormal=normalize(vec3(.18*(noise(q.yx*.32)-.5),1.,.44*(n-.5)));
+   vec3 halfDir=normalize(sun+toEye);
+   float glint=max(0.,dot(halfDir,rippleNormal));
+   float shine=.21*pow(glint,90.)+2.5*pow(glint,1200.);
+   col+=mix(vec3(1.,.73,.39),vec3(.66,.78,1.),night*night)*shine*mix(1.,.36,river);
    col=mix(col,haze,smoothstep(90.,370.,d)*.5);
    gl_FragColor=vec4(col,1.);
    #include <colorspace_fragment>
@@ -305,44 +312,44 @@ sun.shadow.mapSize.set(4096, 4096)
 sun.shadow.bias = -0.00011
 sun.shadow.normalBias = 0.031
 sun.shadow.radius = 2
-scene.fog = new T.FogExp2(0xcde5f4, 0.0167)
+scene.fog = new T.FogExp2(0xcde5f4, 0.0176)
 const palettes = [
   [
-    '#238ce3',
-    '#73cfff',
+    '#1579d4',
+    '#67c7fc',
     '#d6e9f8',
     '#fffefd',
     '#46acb5',
     '#326fa3',
-    '#c0dafa',
-    '#ffe0e5',
-    '#fff0cf',
+    '#a8cbff',
+    '#ffe2dc',
+    '#ffe1b3',
     '#c0ddfa',
     0,
-    2.15,
-    2.17,
-    [0.71, 1, 0.286],
+    1.53,
+    4.27,
+    [-0.728, 1.08, 0.26],
   ],
   [
     '#575ab1',
-    '#fe9589',
+    '#ff8a71',
     '#ffdc98',
     '#ffbc96',
     '#d68c98',
     '#846caa',
     '#aba3e6',
     '#f0b6a1',
-    '#ffb15e',
-    '#f7b9b1',
+    '#ff9e52',
+    '#fcada7',
     0.49,
-    1.49,
-    2.48,
-    [-0.75, 0.45, -0.66],
+    1.38,
+    4.62,
+    [0.405, 0.351, -0.956],
   ],
   [
-    '#131944',
-    '#354485',
-    '#cf94ad',
+    '#081437',
+    '#274187',
+    '#ac84b3',
     '#596699',
     '#346594',
     '#253966',
@@ -351,8 +358,8 @@ const palettes = [
     '#a2c6ff',
     '#655e97',
     1,
-    0.64,
-    0.41,
+    0.76,
+    0.91,
     [0.21, 0.49, -0.97],
   ],
 ]
