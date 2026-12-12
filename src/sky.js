@@ -1,5 +1,20 @@
 import * as T from 'three'
-import { V, scene, rnd, sin, cos, pi, TAU, clamp, canvas, texture, lighting, mix } from './kit.js'
+import {
+  V,
+  scene,
+  rnd,
+  sin,
+  cos,
+  pi,
+  TAU,
+  clamp,
+  canvas,
+  texture,
+  lighting,
+  mix,
+  smallDevice,
+  mobile,
+} from './kit.js'
 
 // A painted cylindrical horizon. Each cloud has its own underside, light and wisps.
 function panorama(c, w, h) {
@@ -138,11 +153,10 @@ function hills(c, w, h) {
     c.fill()
   }
 }
-const smallSky = matchMedia('(pointer:coarse)').matches || innerWidth < 760
 const uniforms = {
   cloud: {
     value: texture(
-      smallSky
+      smallDevice
         ? canvas(4096, 512, (c) => {
             c.scale(0.5, 0.5)
             panorama(c, 8192, 1024)
@@ -199,7 +213,9 @@ const sky = new T.Mesh(
  }`,
   }),
 )
-sky.renderOrder = -100
+// Let the depth test reject sky pixels behind buildings and foliage on phones.
+// Keep the sea after the sky because it extends beyond the sky sphere.
+sky.renderOrder = mobile ? 1 : -100
 scene.add(sky)
 // One planar reflection for the bay and river, both at the same elevation.
 // Oblique clipping keeps the terrain below the surface out of the reflection.
@@ -299,6 +315,7 @@ export function reflect(renderer, camera, s) {
 }
 export function waterAt(x, y, z, w, d) {
   const plane = new T.Mesh(new T.PlaneGeometry(w, d), water)
+  if (mobile) plane.renderOrder = 2
   plane.rotation.x = -pi / 2
   plane.position.set(x, y, z)
   scene.add(plane)

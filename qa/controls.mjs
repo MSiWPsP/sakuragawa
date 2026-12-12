@@ -214,9 +214,26 @@ try {
   await mobile.locator('#index [data-to="4"]').tap()
   a = await frame(100, mobile)
   verify(a.area === '樱川神社', 'tap to jump')
-  await mobile.setViewportSize({ width: 390, height: 844 })
-  await frame(30, mobile)
-  await shot('touchPortrait', mobile)
+  for (const width of [390, 320]) {
+    await mobile.setViewportSize({ width, height: 844 })
+    await mobile.waitForFunction(() => {
+      const view = document.querySelector('#view')
+      return Math.abs(view.width / view.height - innerWidth / innerHeight) < 0.002
+    })
+    await frame(30, mobile)
+    await shot('touchPortrait' + (width === 390 ? '' : width), mobile)
+    const display = await mobile.evaluate(() => {
+      const view = document.querySelector('#view')
+      const brand = document.querySelector('.brand').getBoundingClientRect()
+      const tools = document.querySelector('.tools').getBoundingClientRect()
+      return {
+        ratio: view.width / innerWidth,
+        gap: tools.left - brand.right,
+      }
+    })
+    verify(display.gap >= 0, 'toolbar fits ' + width)
+    verify(display.ratio > 1.18 && display.ratio <= 1.8, 'touch resolution ' + width)
+  }
 } finally {
   console.log(results, issues)
   writeFileSync(dir + '/report.json', JSON.stringify({ results, issues }, null, 2))

@@ -6,7 +6,7 @@
   "scripts": {
     "build": "node build.mjs",
     "dev": "node build.mjs --serve",
-    "test": "node build.mjs && node qa/check.mjs && node qa/controls.mjs"
+    "test": "node build.mjs && node qa/display.mjs && node qa/check.mjs && node qa/controls.mjs"
   },
   "dependencies": {
     "three": "^0.180.0"

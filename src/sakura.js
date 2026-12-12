@@ -12,6 +12,7 @@ import {
   detail,
   scene,
   smallDevice,
+  mobile,
   effects,
 } from './kit.js'
 import { sun } from './sky.js'
@@ -371,6 +372,18 @@ export function plantCrowns() {
       data.setXYZW(i, n.x, n.y, n.z, tile)
     })
     mesh.receiveShadow = mesh.castShadow = true
+    // Distant clusters can use the four corners of the same patch. Restore
+    // the curved surface after each draw for the shared shadow geometry.
+    if (mobile) {
+      const full = g.index.count
+      g.setIndex([...g.index.array, 0, 6, 2, 6, 8, 2])
+      g.setDrawRange(0, full)
+      mesh.computeBoundingSphere()
+      mesh.onBeforeRender = (_, scene, camera) => {
+        if (mesh.boundingSphere.distanceToPoint(camera.position) > 14) g.setDrawRange(full, 6)
+      }
+      mesh.onAfterRender = () => g.setDrawRange(0, full)
+    }
     mesh.customDepthMaterial = depth
     scene.add(mesh)
     crowns.push(mesh)

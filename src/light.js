@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { scene, V, clamp, smallDevice } from './kit.js'
+import { scene, V, clamp, smallDevice, mobile } from './kit.js'
 import { sun } from './sky.js'
 
 // All light transport and glow stay in linear space until the last pass.
@@ -302,7 +302,8 @@ export function bakeLamplight(points, trees, railX, { canopy, movingShade, breez
       renderer.initRenderTarget(actors)
       return
     }
-    actors.setSize(1024, 1024)
+    const side = mobile ? 512 : 1024
+    actors.setSize(side, side)
     center.set(s.x, 0, s.z)
     follow.position.subVectors(sun.position, sun.target.position).multiplyScalar(0.37).add(center)
     follow.lookAt(center)

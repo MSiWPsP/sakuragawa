@@ -1,6 +1,7 @@
+import { mobileResolution, pixelRatio } from './display.js'
 import { townLife } from './life.js'
 import * as T from 'three'
-import { scene, flush, clamp, sin, effects, lampLocations } from './kit.js'
+import { scene, flush, clamp, sin, effects, lampLocations, mobile } from './kit.js'
 import { atmosphere, sun, reflect } from './sky.js'
 import { plantCrowns } from './sakura.js'
 import { street } from './street.js'
@@ -16,10 +17,12 @@ import { controls } from './ui.js'
 
 function start() {
   const screen = document.getElementById('view')
+  const resolution = mobileResolution()
   const renderer = new T.WebGLRenderer({
     canvas: screen,
     antialias: true,
-    preserveDrawingBuffer: true,
+    // The shutter redraws synchronously before reading the canvas.
+    preserveDrawingBuffer: !mobile,
     powerPreference: 'high-performance',
   })
   const camera = new T.PerspectiveCamera(62, 1, 0.045, 370)
@@ -54,21 +57,26 @@ function start() {
   const gl = renderer.getContext(),
     dbg = gl.getExtension('WEBGL_debug_renderer_info')
   const software = dbg && /swiftshader|llvmpipe/i.test(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL))
-  const mobile = matchMedia('(pointer: coarse)').matches
   s.low = mobile || !!software
+  let redraw = false
+  function resizeBuffer() {
+    const ratio = pixelRatio(innerWidth, innerHeight, devicePixelRatio, mobile, s.low, resolution.scale)
+    if (
+      renderer.getPixelRatio() !== ratio ||
+      screen.width !== Math.floor(innerWidth * ratio) ||
+      screen.height !== Math.floor(innerHeight * ratio)
+    ) {
+      renderer.setDrawingBufferSize(innerWidth, innerHeight, ratio)
+      redraw = true
+    }
+    lighting.resize(s.low)
+  }
   function resize() {
+    resolution.reset()
     camera.aspect = innerWidth / innerHeight
     camera.updateProjectionMatrix()
-    renderer.setPixelRatio(
-      Math.min(
-        devicePixelRatio,
-        Math.sqrt((s.low ? 1000000 : 3400000) / (innerWidth * innerHeight)),
-        s.low ? 1.18 : 1.75,
-      ),
-    )
-    renderer.setSize(innerWidth, innerHeight, false)
-    lighting.resize(s.low)
-    const size = Math.min(renderer.capabilities.maxTextureSize, s.low ? 2048 : 4096)
+    resizeBuffer()
+    const size = Math.min(renderer.capabilities.maxTextureSize, s.low ? 2048 : mobile ? 3072 : 4096)
     if (sun.shadow.mapSize.x !== size) {
       sun.shadow.mapSize.set(size, size)
       sun.shadow.map?.dispose()
@@ -79,6 +87,7 @@ function start() {
   window.addEventListener('resize', resize)
   resize()
   function draw() {
+    redraw = false
     const bob = s.quietMotion || s.photo ? 0 : sin(s.bob) * 0.019 * clamp(s.speed * 0.36, 0, 1.25)
     camera.position.set(s.x, s.eye + bob, s.z)
     camera.rotation.set(s.pitch, s.yaw, 0, 'YXZ')
@@ -130,18 +139,28 @@ function start() {
   }
   window.resumeTime = () => {
     manual = false
+    resolution.reset()
     last = performance.now()
   }
+  document.addEventListener('visibilitychange', () => {
+    last = performance.now()
+    resolution.reset()
+  })
   function frame(now) {
     requestAnimationFrame(frame)
     if (manual || document.hidden) return
-    if (now - last < (software ? 98 : s.low ? 20 : 10)) return
-    const dt = Math.min((now - last) / 1000, software ? 0.27 : 0.1)
+    // A 20 ms cutoff skips every other refresh on a 60 Hz display.
+    const elapsed = now - last
+    if (elapsed < (software ? 98 : !mobile && s.low ? 20 : 10)) return
+    const dt = Math.min(elapsed / 1000, software ? 0.27 : 0.1)
     last = now
     if (s.panel) {
-      ui()
+      resolution.reset()
+      if (redraw) draw()
+      else ui()
       return
     }
+    if (mobile && !software && resolution.sample(elapsed)) resizeBuffer()
     advance(dt)
   }
   draw()

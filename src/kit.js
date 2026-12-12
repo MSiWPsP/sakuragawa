@@ -238,8 +238,10 @@ export function flush() {
 const cube = new T.BoxGeometry(),
   rect = new T.PlaneGeometry(1, 1),
   ball = new T.SphereGeometry(1, 10, 7),
+  bead = new T.SphereGeometry(1, 7, 5),
   rock = new T.DodecahedronGeometry(1, 0)
-export const smallDevice = matchMedia('(pointer:coarse)').matches || innerWidth < 760
+export const mobile = matchMedia('(pointer:coarse)').matches
+export const smallDevice = mobile || innerWidth < 760
 const divisions = smallDevice ? 2 : 4
 const tuft = new T.PlaneGeometry(1, 1, divisions, divisions)
 const verts = tuft.attributes.position
@@ -286,13 +288,15 @@ export function box(x, y, z, w, h, d, color, m = solids, rx = 0, ry = 0, rz = 0,
   stamp(cube, x, y, z, w, h, d, color, m, rx, ry, rz, 1, 1, ao)
 }
 export function oval(x, y, z, w, h, d, color, m = solids, rx = 0, ry = 0, rz = 0) {
-  stamp(ball, x, y, z, w, h, d, color, m, rx, ry, rz)
+  const shape = mobile && Math.max(w, h, d) < 0.12 ? bead : ball
+  stamp(shape, x, y, z, w, h, d, color, m, rx, ry, rz)
 }
 export function lump(x, y, z, w, h, d, color, m = solids) {
   stamp(rock, x, y, z, w, h, d, color, m, rnd(-0.15, 0.15), rnd(0, pi), rnd(-0.1, 0.1))
 }
 export function tube(x, y, z, r, h, color, r2 = r, seg = 9, m = solids, rx = 0, ry = 0, rz = 0) {
-  let ratio = Math.round((r2 / r) * 100) / 100
+  if (mobile && Math.max(r, r2) <= 0.07) seg = Math.min(seg, 7)
+  const ratio = Math.round((r2 / r) * 100) / 100
   stamp(
     cached('c' + ratio + 'x' + seg, () => new T.CylinderGeometry(ratio, 1, 1, seg)),
     x,
@@ -310,7 +314,10 @@ export function tube(x, y, z, r, h, color, r2 = r, seg = 9, m = solids, rx = 0, 
 }
 export function ring(x, y, z, r, thickness, color, m = detail, rx = 0, ry = 0, rz = 0) {
   stamp(
-    cached('t' + (thickness / r).toFixed(2), () => new T.TorusGeometry(1, thickness / r, 6, 24)),
+    cached(
+      't' + (thickness / r).toFixed(2),
+      () => new T.TorusGeometry(1, thickness / r, mobile ? 4 : 6, mobile ? 16 : 24),
+    ),
     x,
     y,
     z,

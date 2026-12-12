@@ -383,7 +383,7 @@ kbd {
 }
 .shutter {
   position: absolute;
-  bottom: 4%;
+  bottom: max(4%, env(safe-area-inset-bottom));
   left: 50%;
   transform: translateX(-50%);
   gap: 23px;
@@ -695,6 +695,15 @@ body.playing #finger {
     padding: 20px;
   }
 }
+@media (pointer: coarse) {
+  .tools button,
+  .shutter button,
+  #action,
+  #notice {
+    backdrop-filter: none;
+    --glass: #1b2b4299;
+  }
+}
 @media (pointer: coarse), (max-width: 710px) {
   #how,
   .instructions,
@@ -796,11 +805,11 @@ body.playing #finger {
   }
   #stick {
     width: 105px;
-    left: 19px;
-    bottom: 24px;
+    left: max(19px, env(safe-area-inset-left));
+    bottom: max(24px, env(safe-area-inset-bottom));
   }
   #finger {
-    bottom: 13px;
+    bottom: max(13px, env(safe-area-inset-bottom));
     font-size: 10px;
   }
   .mapbody {
@@ -835,6 +844,14 @@ body.playing #finger {
     margin-bottom: 9px;
   }
 }
+@media (max-width: 350px) {
+  .brand > span {
+    display: none;
+  }
+  .tools {
+    gap: 5px;
+  }
+}
 @media (max-height: 510px) and (orientation: landscape) {
   #map {
     padding: 14px 22px;
@@ -861,17 +878,17 @@ body.playing #finger {
   }
   .brand,
   .tools {
-    top: 14px;
+    top: max(14px, env(safe-area-inset-top));
   }
   #stick {
     width: 100px;
-    bottom: 20px;
+    bottom: max(20px, env(safe-area-inset-bottom));
   }
   #finger {
-    bottom: 15px;
+    bottom: max(15px, env(safe-area-inset-bottom));
   }
   .shutter {
-    bottom: 6%;
+    bottom: max(6%, env(safe-area-inset-bottom));
   }
 }
 @media (prefers-reduced-motion: reduce) {
