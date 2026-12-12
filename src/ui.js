@@ -1,0 +1,229 @@
+import { sights, remaining } from './walk.js'
+import { audio } from './sound.js'
+import { trees } from './nature.js'
+import { obstacles } from './kit.js'
+const $ = (id) => document.getElementById(id)
+const icons = {
+  camera:
+    '<path d="m8 5 1.4-2h5.2L16 5h3.5A2.5 2.5 0 0 1 22 7.5v10a2.5 2.5 0 0 1-2.5 2.5h-15A2.5 2.5 0 0 1 2 17.5v-10A2.5 2.5 0 0 1 4.5 5z"/><circle cx="12" cy="12.5" r="4.2"/><path d="M18.6 8.4h.1"/>',
+  menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  sun: '<circle cx="12" cy="12" r="4.5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4.2 4.2l2.1 2.1m11.4 11.4 2.1 2.1m0-15.6-2.1 2.1M6.3 17.7l-2.1 2.1"/>',
+  moon: '<path d="M20.6 14.7A9.1 9.1 0 0 1 9.3 3.5a9.1 9.1 0 1 0 11.3 11.2ZM18 2v6m-3-3h6"/>',
+  sunset: '<path d="M2 17h20M5 21h14M6 17a6 6 0 1 1 12 0M12 2v4M3 7l2 2m14 0 2-2"/>',
+  sound: '<path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>',
+  mute: '<path d="M3 9h4l5-4v14l-5-4H3zM16 9l6 6m0-6-6 6"/>',
+  mouse: '<rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/>',
+  x: '<path d="m5 5 14 14M5 19 19 5"/>',
+  flower:
+    '<path d="M12 6C7-3 1 8 7 10-2 9 1 21 9 16c-4 9 10 9 6 0 8 5 11-7 2-6 6-2 0-13-5-4Z"/><circle cx="12" cy="12" r="2"/>',
+  store: '<path d="M3 11V6l2-3h14l2 3v5M3 7h18m-17 4v10h16V11M8 20v-6h4v6M2 11h20"/>',
+  train:
+    '<rect x="5" y="2.5" width="14" height="15" rx="3"/><path d="M5 6h14M5 12h14M8 15h.1m7.8 0h.1M7 18l-3 4m13-4 3 4M7 20h10"/>',
+  bridge: '<path d="M2 9q10-8 20 0M2 17q10-10 20 0M5 7v7m14-7v7M12 5v6M2 20q5-2 10 0t10 0"/>',
+  shrine: '<path d="M2 3q10 3 20 0l-1 3H3ZM3 10h18M7 6 6 21M17 6l1 15M12 6v4M5 21h3m8 0h3"/>',
+  water: '<path d="M2 12q3-3 6 0t6 0t7 0M2 18q3-3 6 0t6 0t7 0M8 8a4 4 0 1 1 8 0"/>',
+}
+const crest =
+  '<svg viewBox="-32 -32 64 64">' +
+  [0, 72, 144, 216, 288]
+    .map(
+      (a) =>
+        '<g transform="rotate(' +
+        a +
+        ')"><path fill="#ffe2e6" d="M0-2Q-19-17-4-31L0-26 4-31Q19-17 0-2"/><path d="M0-2v-12" stroke="#f498ad" stroke-width="1.3"/><circle r="2" cy="-14" fill="#ee91a7"/></g>',
+    )
+    .join('') +
+  '<circle r="4" fill="#fff1c8"/></svg>'
+function icon(id) {
+  return id === 'crest'
+    ? crest
+    : '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        icons[id] +
+        '</svg>'
+}
+function mapArtwork() {
+  let svg = '<rect width="270" height="180" x="-140" y="-41" fill="#d8dfbf"/>'
+  function r(x, z, w, h, c, rx = 0) {
+    svg +=
+      '<rect x="' +
+      x +
+      '" y="' +
+      z +
+      '" width="' +
+      w +
+      '" height="' +
+      h +
+      '" rx="' +
+      rx +
+      '" fill="' +
+      c +
+      '"/>'
+  }
+  r(-31, -43, 8, 95, '#8ac4cc')
+  for (let x of [-33.83, -19.45, 0, 10, 26, 35]) r(x - 1.9, -40.8, 3.8, 88, '#fffcf1')
+  r(-3.14, -41, 6.28, 89, '#fffcf1')
+  for (let z of [-38, -16.5, 12, 35, 45]) r(-43.85, z - 1.98, 87, 3.96, '#fffcf1')
+  for (let z of [-16.5, 11, 35]) r(-32.17, z - 1.29, 10.34, 2.58, '#dd8770')
+  r(4.49, -41, 2.44, 90, '#78756f')
+  svg += '<path d="M5.71 -41V49" stroke="#f9f5e2" stroke-width="1.56" stroke-dasharray=".72 .62"/>'
+  for (let o of obstacles)
+    if (o.tag === 'house') r(o.x - o.w, o.z - o.d, o.w * 2, o.d * 2, '#c4ad98', 0.7)
+  r(-13.84, -0.03, 9.58, 6.9, '#74b7a5', 0.59)
+  r(29.7, -11.25, 10.6, 7.64, '#e28566', 0.39)
+  for (let t of trees)
+    if (t.x > -44 && t.x < 44) {
+      svg +=
+        '<circle cx="' +
+        t.x +
+        '" cy="' +
+        t.z +
+        '" r="' +
+        1.59 * t.size +
+        '" fill="' +
+        (t.pink ? '#f2a8b4' : '#86b68d') +
+        '" stroke="#ffffff9e" stroke-width=".19"/>'
+    }
+  return svg
+}
+const pointer =
+  '<path d="M0 0-5-9Q0-11 5-9Z" fill="#de466b33"/><path d="m0-3.32-2.16 5.21 2.16-.8 2.16.8Z" stroke="#fff" stroke-linejoin="round" stroke-width=".62" fill="#d73d59"/>'
+const times = ['15:30', '17:50', '20:15'],
+  skies = ['sun', 'sunset', 'moon']
+export function controls(game) {
+  const { s, command, warp } = game
+  document.querySelectorAll('[data-icon]').forEach((el) => (el.innerHTML = icon(el.dataset.icon)))
+  $('miniLand').innerHTML = mapArtwork()
+  $('land').innerHTML =
+    mapArtwork() +
+    '<text x="0" y="-44" font-size="2.57" text-anchor="middle" fill="#387480" letter-spacing="1.16">桜 川 湾</text>'
+  $('pointer').innerHTML = $('you').innerHTML = pointer
+  $('pins').innerHTML = sights
+    .map(
+      (p, i) =>
+        '<g transform="translate(' +
+        p.x +
+        ' ' +
+        p.z +
+        ')" data-to="' +
+        i +
+        '"><circle r="3.493" stroke="#fffdfa" stroke-width=".549" fill="#cc5672"/><text fill="white" y="1.274" font-size="3.62" text-anchor="middle" font-weight="bold">' +
+        (i + 1) +
+        '</text></g>',
+    )
+    .join('')
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-do],[data-to]')
+    if (!b) return
+    b.blur?.()
+    if (b.dataset.to !== undefined) warp(Number(b.dataset.to))
+    else command(b.dataset.do === 'closePhoto' ? 'photo' : b.dataset.do)
+    update()
+  })
+  let before = {}
+  function change(key, value, fn) {
+    if (before[key] === value) return
+    before[key] = value
+    fn(value)
+  }
+  function update() {
+    change('body', [s.panel, s.target, s.locked, s.hidden, s.photo, s.moved].join(), () => {
+      document.body.className = [
+        s.target === 2 ? 'night' : '',
+        s.locked ? 'lock' : '',
+        s.hidden ? 'clear' : '',
+        s.photo ? 'photo' : '',
+        s.moved ? 'playing' : '',
+      ].join(' ')
+    })
+    change('time', s.target, (i) => {
+      $('clock').innerHTML = icon(skies[i]) + times[i]
+      $('phTime').innerHTML = icon(skies[i])
+    })
+    change('sound', audio.enabled, (v) => {
+      $('audio').innerHTML = icon(v ? 'sound' : 'mute')
+      $('audio').setAttribute('aria-pressed', v)
+    })
+    change(
+      'zoom',
+      s.fov,
+      (v) =>
+        ($('zoom').textContent =
+          (Math.tan((31 * Math.PI) / 180) / Math.tan((v * Math.PI) / 360)).toFixed(1) + '×'),
+    )
+    change(
+      'zone',
+      s.mode === 'ride'
+        ? '樱川电车'
+        : s.inside
+          ? '春日便利店'
+          : s.z < -34
+            ? '海岸通'
+            : s.x < -20
+              ? '花见川岸'
+              : s.x > 29 && s.z < 9 && s.z > -14
+                ? '樱川神社'
+                : sights[s.zone].name,
+      (v) => ($('place').textContent = v),
+    )
+    change('panel', s.panel, (p) => {
+      $('overlay').classList.toggle('open', !!p)
+      for (let id of ['map', 'help']) $(id).classList.toggle('open', id === p)
+    })
+    change('qty', s.low, (v) => ($('quality').textContent = '画质 · ' + (v ? '流畅' : '精细')))
+    change('bob', s.quietMotion, (v) => ($('motion').textContent = '步行起伏 · ' + (v ? '关' : '开')))
+    change('map', s.stamps, (v) => {
+      $('total').textContent = v.toString(2).split('1').length - 1 + ' / 6'
+      $('index').innerHTML = sights
+        .map(
+          (p, i) =>
+            '<button data-to="' +
+            i +
+            '" class="' +
+            (v & (1 << i) ? 'done' : '') +
+            '"><span class="seal">' +
+            icon(p.icon) +
+            '</span><div><b>' +
+            (i + 1) +
+            '　' +
+            p.name +
+            '</b><small>' +
+            p.tip +
+            '</small></div></button>',
+        )
+        .join('')
+    })
+    change('position', s.x.toFixed(2) + ' ' + s.z.toFixed(2), (v) => {
+      $('miniLand').setAttribute('transform', 'translate(' + -s.x + ' ' + -s.z + ')')
+    })
+    const spin = 'rotate(' + ((-s.yaw * 180) / Math.PI).toFixed(2) + ')'
+    change('spin', spin, (v) => $('pointer').setAttribute('transform', v))
+    if (s.panel === 'map')
+      $('you').setAttribute('transform', 'translate(' + s.x + ' ' + s.z + ') ' + spin + ' scale(.72)')
+    const slip =
+      s.fortune && s.t - s.fortuneTime < 5.4 && !s.photo && !s.hidden && s.toast === s.fortune
+        ? s.fortune
+        : ''
+    change('fortune', slip, (v) => {
+      const [rank, wish] = v.split(' · ')
+      $('fortune').innerHTML = v
+        ? '<div>桜川神社</div><small>御 神 籤</small><strong>' +
+          rank +
+          '</strong><p>' +
+          wish +
+          '</p><span>花</span>'
+        : ''
+    })
+    change('text', s.t < s.until && !slip ? s.toast : '', (v) => ($('notice').textContent = v))
+    const act =
+      s.waiting >= 0
+        ? '还有 ' + remaining(s) + ' 秒 · 取消候车'
+        : s.mode === 'ride'
+          ? '提前下车'
+          : s.mode === 'sit'
+            ? '起身'
+            : s.near?.name
+    change('act', act || '', (v) => ($('action').innerHTML = v ? '<kbd>E</kbd>' + v : ''))
+  }
+  update()
+  return update
+}

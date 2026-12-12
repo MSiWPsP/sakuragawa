@@ -1,0 +1,564 @@
+import { obstacles, interactions, TAU, sin, cos, clamp, mix } from './kit.js'
+import { stops, railX } from './rail.js'
+import { heightAt, bridges } from './places.js'
+import { audio } from './sound.js'
+
+export const sights = [
+  {
+    name: '樱川站前',
+    x: -0.64,
+    z: 18.994,
+    yaw: 0.015,
+    pitch: 0.105,
+    icon: 'flower',
+    tip: '电车穿过樱花街',
+  },
+  {
+    name: '春日便利店',
+    x: -8.41,
+    z: 12.164,
+    yaw: 0.078,
+    pitch: 0.056,
+    icon: 'store',
+    tip: '走进店里尝尝饭团',
+  },
+  {
+    name: '樱川电车站',
+    x: 9.105,
+    z: 2.89,
+    yaw: 0.429,
+    pitch: 0.079,
+    icon: 'train',
+    tip: '在站台等下一班车',
+  },
+  {
+    name: '花见桥',
+    x: -20.474,
+    z: 11.026,
+    yaw: 1.57,
+    pitch: 0.093,
+    icon: 'bridge',
+    tip: '沿河寻找三座拱桥',
+  },
+  { name: '樱川神社', x: 35, z: 14.15, yaw: 0, pitch: 0.132, icon: 'shrine', tip: '穿过鸟居，摇铃求签' },
+  {
+    name: '海岸通',
+    x: -10.228,
+    z: -35.929,
+    yaw: -0.314,
+    pitch: 0.089,
+    icon: 'water',
+    tip: '找一张长椅看海',
+  },
+]
+const destinations = ['海岸通', '樱川町', '花见坂']
+const duration = (i, j) => Math.abs(stops[i] - stops[j]) / 4.29 + 1.51
+export function remaining(s) {
+  const r = s.rail
+  if (s.waiting < 0) return 0
+  const next = r.i + (r.travel ? r.dir : 0)
+  const d =
+    r.timer +
+    duration(next, s.waiting) * (next === s.waiting ? 0 : 1) +
+    (r.travel && next !== s.waiting ? 0.64 : 0) +
+    (Math.abs(s.waiting - next) === 2 ? 2.15 : 0)
+  return Math.max(1, Math.ceil(d))
+}
+const fortunes = [
+  '大吉 · 春风会捎来一个好消息',
+  '中吉 · 沿着河走，会遇见意外的风景',
+  '小吉 · 今天适合搭一班慢车',
+  '吉 · 慢一点，花还在开',
+  '大吉 · 想念的人也正在想你',
+]
+const $ = (id) => document.getElementById(id)
+export function walk(screen) {
+  let stamps = 1
+  try {
+    stamps = Number(localStorage.getItem('sakuragawa.journey')) || 1
+  } catch {}
+  const rail = { z: -2, i: 1, dir: 1, timer: 12.5, travel: false, duration: 0 }
+  const s = {
+    ...sights[0],
+    t: 0,
+    mode: 'walk',
+    panel: '',
+    near: null,
+    stamps,
+    zone: 0,
+    rail,
+    clock: 0,
+    target: 0,
+    fov: 62,
+    photo: false,
+    hidden: false,
+    waiting: -1,
+    speed: 0,
+    bob: 0,
+    vx: 0,
+    vz: 0,
+    eye: 1.59,
+    moved: false,
+    sea: null,
+    toast: '',
+    until: 0,
+    inside: false,
+    petTime: -20,
+    fortuneTime: -20,
+    started: false,
+    locked: false,
+    low: false,
+    quietMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
+  }
+  const keys = new Set(),
+    stick = { x: 0, y: 0 }
+  function note(msg, duration = 3) {
+    s.toast = msg
+    s.until = s.t + duration
+  }
+  function release() {
+    if (document.pointerLockElement) document.exitPointerLock()
+  }
+  function stop() {
+    keys.clear()
+    stick.x = stick.y = s.vx = s.vz = s.speed = 0
+    $('thumb').style.transform = 'translate(0,0)'
+  }
+  function panel(id = '') {
+    release()
+    stop()
+    s.photo = false
+    s.hidden = false
+    s.panel = s.panel === id ? '' : id
+  }
+  function warp(i) {
+    const to = sights[i]
+    if (!to) return
+    panel()
+    s.mode = 'walk'
+    s.waiting = -1
+    s.sea = null
+    s.x = to.x
+    s.z = to.z
+    s.yaw = to.yaw
+    s.pitch = to.pitch
+    s.eye = heightAt(s.x, s.z) + 1.59
+    s.zone = i
+    s.moved = i !== 0
+    s.started = true
+    s.until = 0
+    s.inside = false
+    s.near = null
+    s.fortune = null
+    s.fortuneTime = -20
+    if (i === 0) {
+      Object.assign(rail, { z: -2, i: 1, dir: 1, timer: 17, travel: false })
+    }
+    visit(i)
+  }
+  function visit(i) {
+    if (s.stamps & (1 << i)) return
+    s.stamps |= 1 << i
+    try {
+      localStorage.setItem('sakuragawa.journey', s.stamps)
+    } catch {}
+    audio.cue('stamp')
+    note(s.stamps === 63 ? '六枚纪念章已集齐 · 谢谢你来樱川町' : '收集纪念章 · ' + sights[i].name, 2.95)
+  }
+  function setTime() {
+    s.target = (s.target + 1) % 3
+    s.clock = s.target
+    s.started = true
+  }
+  function snapMode() {
+    s.photo = !s.photo
+    s.hidden = false
+    s.fov = 62
+    release()
+  }
+  async function fullscreen() {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen()
+      else if (document.documentElement.requestFullscreen)
+        await document.documentElement.requestFullscreen()
+      else note('在浏览器中横屏体验更佳')
+    } catch {
+      note('当前窗口不支持全屏')
+    }
+  }
+  function leave() {
+    if (s.mode === 'ride') {
+      s.x = 9.113
+      s.z = stops[rail.i] + 2.81
+      s.yaw = 0.44
+      s.pitch = 0.057
+      s.eye = 1.703
+      note('到站了 · ' + destinations[rail.i])
+    }
+    if (s.sea) {
+      ;[s.x, s.z] = s.sea
+      s.sea = null
+    }
+    stop()
+    s.mode = 'walk'
+    s.waiting = -1
+  }
+  function board() {
+    s.waiting = -1
+    s.mode = 'ride'
+    s.yaw = 1.791
+    s.pitch = 0.017
+    rail.timer = Math.min(rail.timer, 1.35)
+    s.x = railX
+    s.z = rail.z
+    s.eye = 1.906
+    stop()
+    note('下一站 · ' + destinations[rail.i + rail.dir], 2.657)
+    audio.cue('rail')
+  }
+  function interact() {
+    if (s.photo) return
+    if (s.mode !== 'walk' || s.waiting !== -1) {
+      leave()
+      return
+    }
+    const a = s.near
+    if (!a) return
+    s.started = true
+    if (a.id.startsWith('rail')) {
+      const i = Number(a.id.slice(-1))
+      if (rail.i === i && !rail.travel) board()
+      else {
+        s.waiting = i
+        if (!rail.travel) {
+          rail.dir = Math.sign(i - rail.i)
+          rail.timer = Math.min(rail.timer, 0.48)
+        }
+        note('已候车 · 到站后自动上车')
+      }
+      return
+    }
+    audio.cue(a.id)
+    switch (a.id) {
+      case 'fortune':
+        s.fortuneTime = s.t
+        s.fortune = fortunes[Math.floor(Math.random() * fortunes.length)]
+        note(s.fortune, 5)
+        break
+      case 'soda':
+        note('咔哒！一瓶冰凉的樱花汽水')
+        break
+      case 'snack':
+        note('春日限定 · 盐渍樱花饭团')
+        break
+      case 'cat':
+        s.petTime = s.t
+        note('喵～ 小猫蹭了蹭你的手心')
+        break
+      case 'river':
+        if (!audio.enabled) audio.toggle()
+        note('花瓣顺水漂向了海湾')
+        s.yaw = 0
+        s.pitch = -0.074
+        break
+      case 'sea':
+        s.sea = [s.x, s.z]
+        s.x = a.x
+        s.z = a.z + 0.943
+        s.yaw = -0.306
+        s.pitch = 0.079
+        s.mode = 'sit'
+        stop()
+        break
+    }
+  }
+  function move(dx, dz) {
+    function fits(x, z) {
+      if (x < -43.24 || x > 43.28 || z < -39.876 || z > 47.345) return false
+      if (x > -31.336 && x < -22.679 && !bridges.some((b) => Math.abs(z - b) < 1.637)) return false
+      for (const a of obstacles)
+        if (Math.abs(x - a.x) < a.w + 0.231 && Math.abs(z - a.z) < a.d + 0.231) return false
+      if (Math.abs(x - railX) < 1.689 && Math.abs(z - rail.z) < 10.706) return false
+      return true
+    }
+    if (fits(s.x + dx, s.z)) s.x += dx
+    if (fits(s.x, s.z + dz)) s.z += dz
+  }
+  function runTrain(dt) {
+    if (!s.started && s.t < 9) return
+    rail.timer -= dt
+    if (rail.travel) {
+      const u = clamp(1 - rail.timer / rail.duration, 0, 1)
+      rail.z = mix(stops[rail.i], stops[rail.i + rail.dir], u * u * (3 - 2 * u))
+      if (rail.timer <= 0) {
+        rail.i += rail.dir
+        rail.z = stops[rail.i]
+        rail.travel = false
+        rail.timer = rail.i === 1 ? 13 : 6.5
+        if (rail.i !== 1) rail.dir = rail.i === 0 ? 1 : -1
+        if (s.mode === 'ride') leave()
+        else if (s.waiting === rail.i) board()
+        else if (s.waiting >= 0) {
+          rail.dir = Math.sign(s.waiting - rail.i)
+          rail.timer = 0.64
+        }
+      }
+    } else if (rail.timer <= 0) {
+      rail.travel = true
+      rail.duration = rail.timer = duration(rail.i, rail.i + rail.dir)
+    }
+    if (s.mode === 'ride') {
+      s.x = railX
+      s.z = rail.z
+      s.near = null
+    } else if (Math.abs(s.x - railX) < 1.695 && Math.abs(s.z - rail.z) < 10.756) {
+      s.x = railX + (s.x < railX ? -1.729 : 1.729)
+    }
+  }
+  const pressed = (k) => (keys.has(k) ? 1 : 0)
+  function tick(dt) {
+    if (s.panel || document.hidden) return
+    s.t += dt
+    runTrain(dt)
+    let x = pressed('KeyD') - pressed('KeyA') + stick.x,
+      z = pressed('KeyW') - pressed('KeyS') + pressed('ArrowUp') - pressed('ArrowDown') - stick.y
+    s.yaw += (pressed('ArrowLeft') - pressed('ArrowRight')) * dt * 1.806
+    s.pitch = clamp(s.pitch + (pressed('KeyR') - pressed('KeyC')) * dt * 1.234, -1.432, 1.432)
+    if (s.mode === 'walk') {
+      const speed =
+        (pressed('ShiftLeft') || pressed('ShiftRight') || Math.hypot(stick.x, stick.y) > 0.91
+          ? 5.77
+          : 3.32) / Math.max(1, Math.hypot(x, z))
+      const h = 1 - Math.exp(-dt * 17)
+      s.vx = mix(s.vx, (x * cos(s.yaw) - z * sin(s.yaw)) * speed, h)
+      s.vz = mix(s.vz, (-x * sin(s.yaw) - z * cos(s.yaw)) * speed, h)
+      const ox = s.x,
+        oz = s.z
+      move(s.vx * dt, s.vz * dt)
+      s.speed = Math.hypot(s.x - ox, s.z - oz) / dt
+      if (s.speed > 0.05) {
+        s.moved = s.started = true
+        s.bob += dt * s.speed * 2.812
+      }
+      const inside = s.x < -4.17 && s.x > -13.81 && s.z < 6.84 && s.z > -0.09
+      if (inside && !s.inside) audio.cue('shop')
+      s.inside = inside
+      if (s.waiting >= 0 && Math.hypot(s.x - 8.71, s.z - stops[s.waiting]) > 6) {
+        s.waiting = -1
+        note('已离开站台')
+      }
+      let best = 1,
+        near = null
+      for (let a of interactions) {
+        const dis = Math.hypot(s.x - a.x, s.z - a.z) / a.r
+        if (a.id.startsWith('rail') && s.x < 7.68) continue
+        if (dis < best) {
+          best = dis
+          near = a
+        }
+      }
+      s.near = near
+      let dist = Infinity
+      for (let [i, p] of sights.entries()) {
+        const d = Math.hypot(s.x - p.x, s.z - p.z)
+        if (d < dist) {
+          dist = d
+          s.zone = i
+        }
+        if (d < [4.62, 4.94, 3.76, 4.172, 4.94, 5][i]) visit(i)
+      }
+      if (inside) visit(1)
+      if (s.x > 30 && s.z > -13 && s.z < 9) visit(4)
+      if (s.z < -34) visit(5)
+      if (s.x < -22.21 && s.x > -31.68) visit(3)
+      if (near?.id.startsWith('rail')) visit(2)
+    }
+    const head = s.mode === 'ride' ? 1.902 : s.mode === 'sit' ? 1.057 : heightAt(s.x, s.z) + 1.59
+    s.eye = mix(s.eye, head, 1 - Math.exp(-dt * 12))
+  }
+  let save = () => {}
+  function command(id) {
+    if (id === 'mute') {
+      audio.toggle()
+      return
+    }
+    if (id === 'time') {
+      setTime()
+      return
+    }
+    if (id === 'full') {
+      fullscreen()
+      return
+    }
+    if (id === 'quality') {
+      s.low = !s.low
+      window.dispatchEvent(new Event('resize'))
+      return
+    }
+    if (id === 'motion') {
+      s.quietMotion = !s.quietMotion
+      return
+    }
+    if (id === 'photo') {
+      snapMode()
+      return
+    }
+    if (id === 'save') {
+      save()
+      return
+    }
+    if (id === 'zoom') {
+      s.fov = s.fov === 62 ? 39 : s.fov === 39 ? 24 : 62
+      return
+    }
+    if (id === 'act') {
+      interact()
+      return
+    }
+    if (id === 'home') {
+      warp(0)
+      return
+    }
+    panel(id === 'close' ? '' : id)
+  }
+  window.addEventListener('keydown', (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return
+    const k = e.code
+    if (k === 'Escape') {
+      if (s.photo) snapMode()
+      else if (s.panel) panel()
+      else if (s.hidden) s.hidden = false
+      else if (!s.locked) panel('help')
+      return
+    }
+    if (k === 'Space' || k.startsWith('Arrow')) e.preventDefault()
+    if (e.repeat) return
+    if (k === 'KeyM') {
+      panel('map')
+      return
+    }
+    if (k === 'KeyF') {
+      fullscreen()
+      return
+    }
+    if (s.panel) return
+    if (k === 'KeyH') {
+      s.hidden = !s.hidden
+      return
+    }
+    if (k === 'KeyE') interact()
+    if (k === 'KeyT') setTime()
+    if (k === 'KeyP') snapMode()
+    if (k === 'KeyV') audio.toggle()
+    if (k === 'Space' || k === 'Enter') {
+      if (s.photo) save()
+      else interact()
+    }
+    keys.add(k)
+  })
+  window.addEventListener('keyup', (e) => keys.delete(e.code))
+  window.addEventListener('blur', stop)
+  document.addEventListener('visibilitychange', stop)
+  let look = null,
+    drag = 0,
+    pad = null,
+    px = 0,
+    py = 0
+  function turn(dx, dy, sens) {
+    let k = sens * (s.photo ? s.fov / 62 : 1)
+    s.yaw -= dx * k
+    s.pitch = clamp(s.pitch - dy * k, -1.432, 1.432)
+  }
+  screen.addEventListener('pointerdown', (e) => {
+    if (s.locked || s.panel || e.button !== 0) return
+    screen.setPointerCapture(e.pointerId)
+    look = e.pointerId
+    drag = 0
+    px = e.clientX
+    py = e.clientY
+  })
+  screen.addEventListener('pointermove', (e) => {
+    if (s.panel) return
+    if (s.locked) {
+      turn(e.movementX, e.movementY, 0.00225)
+      return
+    }
+    if (e.pointerId !== look) return
+    const dx = e.clientX - px,
+      dy = e.clientY - py
+    px = e.clientX
+    py = e.clientY
+    drag += Math.abs(dx) + Math.abs(dy)
+    turn(dx, dy, e.pointerType === 'touch' ? 0.0054 : 0.0041)
+  })
+  screen.addEventListener('pointerup', (e) => {
+    if (e.pointerId !== look) return
+    look = null
+    if (e.pointerType === 'mouse' && drag < 4 && !s.photo && screen.requestPointerLock) {
+      try {
+        screen.requestPointerLock()?.catch(() => {})
+      } catch {}
+    }
+  })
+  screen.addEventListener('pointercancel', () => (look = null))
+  document.addEventListener('pointerlockchange', () => {
+    s.locked = document.pointerLockElement === screen
+    look = null
+  })
+  screen.addEventListener(
+    'wheel',
+    (e) => {
+      if (s.photo) s.fov = clamp(s.fov + Math.sign(e.deltaY) * 4, 20, 75)
+    },
+    { passive: true },
+  )
+  const base = $('stick')
+  function joystick(e) {
+    const b = base.getBoundingClientRect()
+    const x = e.clientX - b.left - b.width * 0.5,
+      y = e.clientY - b.top - b.height * 0.5,
+      r = b.width * 0.343
+    const d = Math.max(Math.hypot(x, y), r)
+    stick.x = x / d
+    stick.y = y / d
+    $('thumb').style.transform = 'translate(' + stick.x * r + 'px,' + stick.y * r + 'px)'
+  }
+  base.addEventListener('pointerdown', (e) => {
+    pad = e.pointerId
+    base.setPointerCapture(pad)
+    joystick(e)
+  })
+  base.addEventListener('pointermove', (e) => {
+    if (pad === e.pointerId) joystick(e)
+  })
+  base.addEventListener('lostpointercapture', () => {
+    pad = null
+    stop()
+  })
+  return { s, tick, warp, command, note, setSave: (fn) => (save = fn) }
+}
+export function describe(s, renderer) {
+  return JSON.stringify({
+    mode: s.panel || (s.photo ? 'photo' : s.mode),
+    coordinates: 'm, +x east, -z north, yaw 0 north, positive yaw left in radians',
+    player: [s.x, s.eye, s.z].map((x) => +x.toFixed(2)),
+    speed: +s.speed.toFixed(2),
+    yaw: +(s.yaw % TAU).toFixed(3),
+    pitch: +s.pitch.toFixed(3),
+    stamps: s.stamps,
+    inside: s.inside,
+    area: sights[s.zone].name,
+    sky: s.target,
+    audio: audio.enabled,
+    locked: s.locked,
+    hidden: s.hidden,
+    fov: s.fov,
+    tram: { ...s.rail, z: +s.rail.z.toFixed(2), timer: +s.rail.timer.toFixed(1), waiting: s.waiting },
+    near: s.near?.id,
+    message: s.until > s.t ? s.toast : '',
+    nearby: interactions
+      .filter((a) => Math.hypot(s.x - a.x, s.z - a.z) < 13)
+      .map((a) => [a.id, +a.x.toFixed(1), +a.z.toFixed(1)]),
+    render: renderer.info.render,
+  })
+}

@@ -1,0 +1,10 @@
+node_modules/
+qa/*/
+qa/previews.jpg
+qa/web_game_playwright_client.mjs
+*.zip
+*.mp4
+progress.md
+.env
+.env.*
+*.log
