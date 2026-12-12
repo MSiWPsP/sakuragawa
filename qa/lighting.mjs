@@ -117,8 +117,10 @@ try {
   await shot('restored', 150)
   await warp(3)
   await move('w', 1930)
-  await move('c', 574)
-  await shot('water', 710)
+  await key('e')
+  await move('w', 364)
+  await move('c', 492)
+  await shot('water', 2890)
   console.log(metrics)
 } finally {
   writeFileSync(dir + '/metrics.json', JSON.stringify({ errors, metrics }, null, 2))
