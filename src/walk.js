@@ -72,7 +72,7 @@ const fortunes = [
   '大吉 · 想念的人也正在想你',
 ]
 const $ = (id) => document.getElementById(id)
-export function walk(screen) {
+export function walk(screen, life) {
   let stamps = 1
   try {
     stamps = Number(localStorage.getItem('sakuragawa.journey')) || 1
@@ -87,6 +87,7 @@ export function walk(screen) {
     stamps,
     zone: 0,
     rail,
+    life,
     clock: 0,
     target: 0,
     fov: 62,
@@ -135,6 +136,7 @@ export function walk(screen) {
     const to = sights[i]
     if (!to) return
     panel()
+    s.petView = null
     s.mode = 'walk'
     s.waiting = -1
     s.sea = null
@@ -223,6 +225,7 @@ export function walk(screen) {
       return
     }
     const a = s.near
+    if (a?.id === 'cat' && s.petView) return
     if (!a) return
     s.started = true
     if (a.id.startsWith('rail')) {
@@ -236,6 +239,11 @@ export function walk(screen) {
         }
         note('已候车 · 到站后自动上车')
       }
+      return
+    }
+    if (a.id === 'resident') {
+      s.speech = life.talk(a.person, s)
+      note(s.speech, 3.35)
       return
     }
     audio.cue(a.id)
@@ -253,7 +261,15 @@ export function walk(screen) {
         break
       case 'cat':
         s.petTime = s.t
-        note('喵～ 小猫蹭了蹭你的手心')
+        if (!s.quietMotion && !s.photo) {
+          const yaw = Math.atan2(s.x - a.x, s.z - a.z) - s.yaw
+          const pan = Math.atan2(sin(yaw), cos(yaw))
+          if (Math.abs(pan) < 1.27) {
+            s.petView = { pitch: s.pitch, yaw: s.yaw, pan, d: Math.hypot(s.x - a.x, s.z - a.z) }
+          }
+        }
+        s.speech = '喵～ 小猫蹭了蹭你的手心'
+        note(s.speech, 2.57)
         break
       case 'river':
         if (!audio.enabled) audio.toggle()
@@ -320,8 +336,19 @@ export function walk(screen) {
     if (s.panel || document.hidden) return
     s.t += dt
     runTrain(dt)
+    life.tick(s, dt)
     let x = pressed('KeyD') - pressed('KeyA') + stick.x,
       z = pressed('KeyW') - pressed('KeyS') + pressed('ArrowUp') - pressed('ArrowDown') - stick.y
+    if (
+      x ||
+      z ||
+      pressed('KeyR') ||
+      pressed('KeyC') ||
+      pressed('ArrowLeft') ||
+      pressed('ArrowRight') ||
+      s.photo
+    )
+      s.petView = null
     s.yaw += (pressed('ArrowLeft') - pressed('ArrowRight')) * dt * 1.806
     s.pitch = clamp(s.pitch + (pressed('KeyR') - pressed('KeyC')) * dt * 1.234, -1.432, 1.432)
     if (s.mode === 'walk') {
@@ -357,7 +384,7 @@ export function walk(screen) {
           near = a
         }
       }
-      s.near = near
+      s.near = life.prompt(s, near)
       let dist = Infinity
       for (let [i, p] of sights.entries()) {
         const d = Math.hypot(s.x - p.x, s.z - p.z)
@@ -374,7 +401,18 @@ export function walk(screen) {
       if (near?.id.startsWith('rail')) visit(2)
     }
     const head = s.mode === 'ride' ? 1.902 : s.mode === 'sit' ? 1.057 : heightAt(s.x, s.z) + 1.59
-    s.eye = mix(s.eye, head, 1 - Math.exp(-dt * 12))
+    let crouch = 0
+    if (s.petView) {
+      const c = s.petView,
+        t = s.t - s.petTime
+      const u = clamp(Math.min(t / 0.47, (2.53 - t) / 0.54), 0, 1)
+      const weight = u * u * (3 - 2 * u)
+      crouch = 0.604 * weight
+      s.yaw = c.yaw + weight * c.pan
+      s.pitch = mix(c.pitch, -Math.atan2(1.093 - crouch, Math.max(c.d - 0.094, 0.21)), weight)
+      if (t >= 2.53) s.petView = null
+    }
+    s.eye = mix(s.eye, head - crouch, 1 - Math.exp(-dt * 19))
   }
   let save = () => {}
   function command(id) {
@@ -465,6 +503,7 @@ export function walk(screen) {
     px = 0,
     py = 0
   function turn(dx, dy, sens) {
+    if (dx || dy) s.petView = null
     let k = sens * (s.photo ? s.fov / 62 : 1)
     s.yaw -= dx * k
     s.pitch = clamp(s.pitch - dy * k, -1.432, 1.432)
@@ -555,6 +594,9 @@ export function describe(s, renderer) {
     fov: s.fov,
     tram: { ...s.rail, z: +s.rail.z.toFixed(2), timer: +s.rail.timer.toFixed(1), waiting: s.waiting },
     near: s.near?.id,
+    doorOpen: +(s.door || 0).toFixed(2),
+    cat: s.catState,
+    residents: s.life.describe(s),
     message: s.until > s.t ? s.toast : '',
     nearby: interactions
       .filter((a) => Math.hypot(s.x - a.x, s.z - a.z) < 13)

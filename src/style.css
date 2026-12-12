@@ -954,3 +954,28 @@ body.playing #finger {
     transform: scale(0.63) rotate(3deg);
   }
 }
+
+#notice.spoken {
+  bottom: 14%;
+  font-size:clamp(14px,1.18vw,18px);
+  max-width: min(92vw, 660px);
+  width: max-content;
+  line-height: 1.65;
+  white-space: normal;
+  background: #192338d9;
+  text-align:left;
+  padding: 11px 20px;
+  border-radius:18px;
+}
+#notice.spoken b {
+  flex-shrink:0;
+  color:#ffced5;
+  padding-right:13px;
+  border-right:1px solid #fff5;
+}
+@media (pointer:coarse) and (orientation:landscape) {
+  #notice.spoken{max-width:58vw;bottom:7%;font-size:13px;line-height:1.35;padding:9px 13px}
+}
+@media (max-width:600px) and (orientation:portrait) {
+  #notice.spoken{bottom:24%}
+}

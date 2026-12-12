@@ -284,6 +284,41 @@ export function bakeLamplight(points, trees, railX, { canopy, movingShade, breez
     tram = { value: new T.Vector2(railX, 0) },
     sunSlope = { value: new T.Vector2() }
   const lanternMap = { value: map }
+  // Only animated skins enter this small moving map. Static buildings keep
+  // their existing cached sun shadow when the people or cats move.
+  const follow = new T.OrthographicCamera(-16, 16, 16, -16, 0.1, 76)
+  follow.layers.set(2)
+  const depth = new T.DepthTexture(1, 1, T.UnsignedIntType)
+  depth.compareFunction = T.LessEqualCompare
+  depth.minFilter = depth.magFilter = T.LinearFilter
+  const actors = new T.WebGLRenderTarget(1, 1, { format: T.RedFormat, depthTexture: depth })
+  const skinDepth = new T.MeshDepthMaterial({ side: T.DoubleSide, colorWrite: false })
+  const shadowFromWorld = { value: new T.Matrix4() },
+    actorsDepth = { value: depth }
+  const center = V()
+  function updateActors(s, renderer) {
+    if (s.low) {
+      actors.setSize(1, 1)
+      renderer.initRenderTarget(actors)
+      return
+    }
+    actors.setSize(1024, 1024)
+    center.set(s.x, 0, s.z)
+    follow.position.subVectors(sun.position, sun.target.position).multiplyScalar(0.37).add(center)
+    follow.lookAt(center)
+    follow.updateMatrixWorld()
+    shadowFromWorld.value.multiplyMatrices(follow.projectionMatrix, follow.matrixWorldInverse)
+    const target = renderer.getRenderTarget(),
+      dirty = renderer.shadowMap.needsUpdate
+    const material = scene.overrideMaterial
+    renderer.shadowMap.needsUpdate = false
+    scene.overrideMaterial = skinDepth
+    renderer.setRenderTarget(actors)
+    renderer.render(scene, follow)
+    renderer.setRenderTarget(target)
+    scene.overrideMaterial = material
+    renderer.shadowMap.needsUpdate = dirty
+  }
   const materials = new Set()
   scene.traverse((o) => {
     if (o.material?.isMeshLambertMaterial) materials.add(o.material)
@@ -294,7 +329,17 @@ export function bakeLamplight(points, trees, railX, { canopy, movingShade, breez
     mat.customProgramCacheKey = () => key + '-lantern'
     mat.onBeforeCompile = (source, renderer) => {
       init.call(mat, source, renderer)
-      Object.assign(source.uniforms, { lanternMap, lampMix, tram, sunSlope, canopy, movingShade, breeze })
+      Object.assign(source.uniforms, {
+        lanternMap,
+        lampMix,
+        tram,
+        sunSlope,
+        canopy,
+        movingShade,
+        breeze,
+        shadowFromWorld,
+        actorsDepth,
+      })
       source.vertexShader =
         'varying vec3 lampWorld;\n' +
         source.vertexShader.replace(
@@ -314,6 +359,8 @@ export function bakeLamplight(points, trees, railX, { canopy, movingShade, breez
     uniform sampler2D lanternMap;
     uniform highp sampler2DShadow canopy;
     uniform bool movingShade;
+    uniform mat4 shadowFromWorld;
+    uniform highp sampler2DShadow actorsDepth;
     uniform float breeze;
     uniform vec2 tram,sunSlope;
     uniform float lampMix;
@@ -321,6 +368,7 @@ export function bakeLamplight(points, trees, railX, { canopy, movingShade, breez
         source.fragmentShader.replace(
           '#include <opaque_fragment>',
           `
+   ${mat.userData.tuft || mat.userData.canopy ? 'if(lampWorld.y<3.27 && abs(lampWorld.x+9.)<4.88 && abs(lampWorld.z-3.41)<3.57) discard;' : ''}
    float sunThrough=1.;
    #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
      if(movingShade && receiveShadow){
@@ -339,6 +387,18 @@ export function bakeLamplight(points, trees, railX, { canopy, movingShade, breez
        }
      }
    #endif
+   #ifndef USE_SKINNING
+    if(movingShade && lampWorld.y<1.){
+      vec3 a=(shadowFromWorld*vec4(lampWorld,1.)).xyz*.5+.5;
+      float fade=1.-smoothstep(.41,.495,max(abs(a.x-.5),abs(a.y-.5)));
+      if(fade>0.){
+       float shade=fade*(1.-texture(actorsDepth,a-vec3(0.,0.,.00056)));
+       outgoingLight-=reflectedLight.directDiffuse*sunThrough*shade*.93;
+       sunThrough*=1.-shade;
+       outgoingLight*=1.-shade*.105;
+      }
+    }
+   #endif
    vec2 fromTrain=lampWorld.xz-tram;
    if(lampWorld.y<.195 && abs(fromTrain.x)<8.){
      // Project the moving carriage onto the pavement analytically, keeping
@@ -354,19 +414,27 @@ export function bakeLamplight(points, trees, railX, { canopy, movingShade, breez
      float beam=exp(-lampOffset*lampOffset)*smoothstep(.06,1.34,along)*(1.-smoothstep(1.,7.,along));
      outgoingLight+=beam*lampMix*(diffuseColor.rgb+.15)*vec3(.79,.48,.21);
    }
+   // A broad wash from the rows of fluorescent fixtures inside Haru Mart.
+   vec2 interior=abs(lampWorld.xz-vec2(-9.,3.4));
+   float shop=(1.-smoothstep(4.56,4.83,interior.x))*(1.-smoothstep(3.25,3.63,interior.y));
+   if(shop>0. && lampWorld.y<3.21){
+     float bounce=.43-.11*lampMix;
+     outgoingLight+=shop*diffuseColor.rgb*vec3(1.,.956,.864)*bounce*max(0.,1.-outgoingLight.g);
+   }
    if(lampMix>0.){
      vec4 radiance=texture2D(lanternMap,(lampWorld.xz+vec2(48.,44.))/96.);
      vec4 weight=max(vec4(0.),1.-abs(lampWorld.y/2.3-vec4(0.,1.,2.,3.)));
      float bounce=dot(radiance,weight)*lampMix;
      float litSurface=max(max(outgoingLight.r,outgoingLight.g),outgoingLight.b);
-     outgoingLight+=bounce*(diffuseColor.rgb+.028)*vec3(1.,.458,.237)*(1.-smoothstep(.37,1.,litSurface));
+     outgoingLight+=bounce*(diffuseColor.rgb+.028)*vec3(1.,.458,.237)*(1.-smoothstep(.31,.98,litSurface))*(1.-.74*shop);
    }
    #include <opaque_fragment>
    `,
         )
     }
   }
-  return (s) => {
+  return (s, renderer) => {
+    updateActors(s, renderer)
     lampMix.value = [0, 0.44, 1.16][s.target]
     tram.value.y = s.rail.z
     const light = sun.position

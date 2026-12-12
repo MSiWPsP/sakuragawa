@@ -1,3 +1,4 @@
+import { townLife } from './life.js'
 import * as T from 'three'
 import { scene, flush, clamp, sin, effects, lampLocations } from './kit.js'
 import { atmosphere, sun, reflect } from './sky.js'
@@ -42,11 +43,12 @@ function start() {
   for (let car of [tram, interior]) car.traverse((mesh) => (mesh.castShadow = false))
   const flakes = petals(),
     flock = gulls()
+  const life = townLife()
   const lighting = lightingPipeline(renderer, camera, crowns),
     lamplight = bakeLamplight(lampLocations, trees, railX, crowns)
   renderer.info.autoReset = false
   let frameNumber = 0
-  const game = walk(screen),
+  const game = walk(screen, life),
     s = game.s,
     ui = controls(game)
   const gl = renderer.getContext(),
@@ -91,10 +93,12 @@ function start() {
     renderer.info.reset()
     s.frame = ++frameNumber
     atmosphere(s.t, camera, s.clock, renderer)
-    lamplight(s)
+    life.draw(s)
+    s.catState = null
     for (let update of effects) update(s)
     flakes(s, camera.position)
     flock(s.t)
+    lamplight(s, renderer)
     crowns.prepare(renderer, s)
     reflect(renderer, camera, s)
     lighting.render(s)

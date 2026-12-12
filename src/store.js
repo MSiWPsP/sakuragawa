@@ -1,6 +1,11 @@
+import { interior, frontPosters, drinkWindow } from './market.js'
 import * as T from 'three'
 import {
   box,
+  moving,
+  effects,
+  floor,
+  clamp,
   plane,
   at,
   shade,
@@ -18,20 +23,17 @@ import {
   action,
   painted,
   lettering,
-  rnd,
-  pick,
   tube,
   ring,
 } from './kit.js'
 import { pot } from './nature.js'
 const jade = '#007c69',
-  mint = '#32b698',
   orange = '#ff8b29',
   silver = '#bccace',
   ivory = '#fffbdf'
 const pane = new T.MeshBasicMaterial({
   transparent: true,
-  opacity: 0.16,
+  opacity: 0.083,
   vertexColors: true,
   depthWrite: false,
 })
@@ -63,83 +65,12 @@ const brand = painted(
   0.28,
   0.78,
 )
-const products = [
-  '#c92936',
-  '#ffa026',
-  '#f5dd88',
-  '#439ea6',
-  '#9abc53',
-  '#ff7a8b',
-  '#6e4731',
-  '#4194d0',
-  '#fde9bb',
-  '#e74b2b',
-]
-function stock(key, rows, cols, drinks) {
-  return painted(
-    'shelf' + key,
-    1024,
-    768,
-    (c, w, h) => {
-      c.fillStyle = drinks ? '#d7f2f9' : '#876f63'
-      c.fillRect(0, 0, w, h)
-      let dx = w / cols,
-        dy = h / rows
-      for (let j = 0; j < rows; j++) {
-        let y = j * dy,
-          col = pick(products)
-        for (let i = 0; i < cols; i++) {
-          if (i % 3 === 0 || drinks) col = pick(products)
-          let x = i * dx + 3
-          if (drinks) {
-            c.fillStyle = col
-            c.beginPath()
-            c.roundRect(x + 6, y + dy * 0.14, dx - 18, dy * 0.68, 9)
-            c.fill()
-            c.fillStyle = '#dddfea'
-            c.fillRect(x + 10, y + dy * 0.13, dx - 26, 7)
-            c.fillStyle = '#ffffff77'
-            c.fillRect(x + 12, y + dy * 0.19, 4, dy * 0.63)
-          } else {
-            c.fillStyle = col
-            c.fillRect(x, y + dy * 0.13, dx - 6, dy * 0.75)
-            c.fillStyle = '#fffaec'
-            c.fillRect(x, y + dy * 0.16, dx - 6, dy * 0.07)
-            c.fillStyle = '#ffffff33'
-            c.fillRect(x + dx * 0.72, y + dy * 0.2, dx * 0.12, dy * 0.67)
-          }
-          lettering(
-            c,
-            pick(['茶', '珈琲', '桃', '水', 'MILK', '梅', '桜', 'ラムネ', 'COFFEE']),
-            x + dx * 0.45,
-            y + dy * 0.47,
-            dx * 0.34,
-            '#fff',
-            900,
-            'jp',
-            dx * 0.63,
-          )
-          c.fillStyle = '#fffbe7'
-          c.fillRect(x + dx * 0.16, y + dy * 0.91, dx * 0.64, dy * 0.086)
-        }
-        c.fillStyle = '#ddd9cc'
-        c.fillRect(0, y + dy * 0.832, w, dy * 0.118)
-        for (let i = 0; i < cols; i++) {
-          c.fillStyle = drinks ? '#2964bb' : '#ffc947'
-          c.fillRect(i * dx + dx * 0.19, y + dy * 0.86, dx * 0.62, dy * 0.069)
-        }
-      }
-    },
-    0.22,
-    1.1,
-  )
-}
 export function vending(x, z, yaw, blue = false) {
   at(x, 0, z, yaw, () => {
     let color = blue ? '#1684bf' : '#da222c'
     box(0, 1.027, 0, 1.122, 2.022, 0.771, color)
     box(0, 1.475, 0.398, 1.036, 0.938, 0.021, ivory, lit)
-    plane(0, 1.469, 0.414, 0.991, 0.826, stock('machine' + blue, 3, 9, true))
+    drinkWindow(blue)
     plane(
       0,
       0.858,
@@ -159,23 +90,70 @@ export function vending(x, z, yaw, blue = false) {
     action(0, 0.6, 1.69, 'soda', '买一瓶樱花汽水')
   })
 }
-function shelf(x, z, w) {
-  at(x, 0, z, 0, () => {
-    box(0, 0.882, 0, w, 1.729, 0.838, silver)
-    for (let s of [-1, 1]) {
-      plane(
-        0,
-        0.968,
-        s * 0.427,
-        w,
-        1.491,
-        stock('isle' + Math.floor(rnd(0, 3)), 4, 10, false),
-        0xffffff,
-        s === 1 ? 0 : pi,
-      )
-      for (let j = 0; j < 5; j++) box(0, 0.21 + j * 0.372, s * 0.449, w, 0.047, 0.077, ivory)
-    }
-    collider(0, 0, w, 0.918, 'shelf')
+function entrance() {
+  const doors = []
+  for (let side of [-1, 1]) {
+    const panel = moving(() => {
+      const x = side * 0.51
+      box(x, 1.413, 0.224, 1.003, 2.678, 0.024, '#94d4e3', pane)
+      for (let u of [-1, 1]) box(x + u * 0.491, 1.402, 0.217, 0.042, 2.729, 0.058, silver)
+      for (let y of [0.088, 2.717]) box(x, y, 0.217, 1.027, 0.092, 0.061, silver)
+      box(x, 1.162, 0.237, 0.98, 0.106, 0.029, jade, lit)
+      box(x, 1.06, 0.237, 0.978, 0.038, 0.032, orange, lit)
+      for (let k of [-1, 1]) {
+        plane(
+          x,
+          1.617,
+          0.218 + k * 0.041,
+          0.487,
+          0.169,
+          label(k * side < 0 ? '◀ 自動' : '自動 ▶', jade, '#fffdf3', 2.89, {
+            light: 0.38,
+            night: 0.72,
+          }),
+          0xffffff,
+          k === 1 ? 0 : pi,
+        )
+        plane(
+          x,
+          0.278,
+          0.218 + k * 0.041,
+          0.623,
+          0.162,
+          label('足もと注意', '#ffde61', '#553c2a', 3.85),
+          0xffffff,
+          k === 1 ? 0 : pi,
+        )
+      }
+    })
+    panel.traverse((m) => (m.castShadow = false))
+    doors.push(panel)
+  }
+  box(0, 2.88, 0.226, 2.28, 0.271, 0.33, silver)
+  box(0, 2.787, 0.406, 0.276, 0.068, 0.045, dark)
+  box(0, 2.782, 0.433, 0.041, 0.012, 0.016, '#a3f681', lit)
+  floor(
+    0,
+    0.049,
+    -0.674,
+    2.143,
+    1.22,
+    label('はるマート', '#215b57', '#fff1d2', 1.77, { size: 0.37, light: 0.23, night: 0.4 }),
+  )
+  for (let z of [0.159, 0.246]) box(0, 0.047, z, 2.14, 0.021, 0.036, silver)
+  let amount = 0,
+    last = 0
+  effects.push((s) => {
+    const d = (a) => Math.max(Math.abs(a.x + 8.996) * 1.027, Math.abs(a.z - 7.06))
+    let nearest = d(s)
+    for (const a of s.life.locals) nearest = Math.min(nearest, d(a))
+    const goal = clamp((2.13 - nearest) / 0.972, 0, 1)
+    const dt = Math.min(0.72, s.t - last)
+    last = s.t
+    amount = Math.max(goal, amount - dt * 1.74)
+    doors[0].position.x = -amount
+    doors[1].position.x = amount
+    s.door = amount
   })
 }
 export function store() {
@@ -188,21 +166,19 @@ export function store() {
     for (let j = 0; j < 10; j++) box(j - 4.5, 0.04, -3.478, 0.014, 0.004, 6.982, '#aaa697', detail)
     for (let j = 0; j < 7; j++) box(0, 0.04, -j - 0.45, 9.53, 0.004, 0.012, '#aaa697', detail)
     box(0, 3.29, -3.32, 9.866, 0.249, 7.72, ivory)
+    for (let s of [-1, 1]) {
+      box(s * 4.834, 2.043, 0.408, 0.27, 4.083, 0.338, '#e4ded3')
+      for (let j = 0; j < 18; j++)
+        box(s * 4.834, 0.116 + j * 0.22, 0.578, 0.268, 0.009, 0.012, '#bab1a5', detail)
+    }
     box(0, 4.126, -3.32, 9.938, 0.183, 7.75, iron)
     for (let z of [-5.69, -3.75, -1.32]) {
       box(0, 3.148, z, 8.78, 0.086, 0.173, '#fffbe1', lit)
       for (let x of [-3, 0, 3]) lamp(x, 3.05, z, 0.91)
     }
-    for (let x of [-2.32, 2.32]) {
-      box(x, 1.384, -6.521, 4.63, 2.66, 0.5, '#9cafa9')
-      plane(x, 1.396, -6.261, 4.42, 2.481, stock('cold', 5, 16, true))
-      for (let j = -2; j <= 2; j++) box(x + j * 0.884, 1.402, -6.212, 0.039, 2.54, 0.045, iron)
-    }
-    for (let z of [-4.61, -2.45]) for (let x of [-2.22, 2.22]) shelf(x, z, 2.66)
-    at(-4.61, 0, -3.2, pi / 2, () => {
-      box(0, 1.44, 0, 5.49, 2.8, 0.51, ivory)
-      plane(0, 1.42, 0.269, 5.34, 2.61, stock('fun', 5, 18, false))
-    })
+    interior()
+    frontPosters()
+    entrance()
     action(0, -2.85, 2.16, 'snack', '尝一口樱花饭团')
     // Continuous stripe around the glass corner.
     function facade(w, doors) {
@@ -230,21 +206,10 @@ export function store() {
           box(s * (gap + (span * j) / 3), 1.672, -0.437, 0.066, 2.83, 0.139, silver)
         box(x, 1.167, -0.422, span, 0.099, 0.09, jade, lit)
         box(x, 1.061, -0.422, span, 0.038, 0.081, orange, lit)
-        if (doors)
-          plane(
-            x,
-            1.722,
-            -0.336,
-            1.073,
-            0.548,
-            label(s === 1 ? '春の新作' : 'お弁当', s === 1 ? '#e96b76' : jade, '#fff9da', 2, {
-              border: true,
-            }),
-          )
       }
       if (doors) {
         box(0, 2.796, -0.446, 2.081, 0.368, 0.145, silver)
-        plane(0, 2.796, -0.359, 1.984, 0.308, label('いらっしゃいませ', jade, ivory, 6.4))
+        plane(0, 2.904, -0.041, 1.984, 0.214, label('いらっしゃいませ', jade, ivory, 6.4))
       }
     }
     at(0, 0, 0.446, 0, () => facade(9.836, true))

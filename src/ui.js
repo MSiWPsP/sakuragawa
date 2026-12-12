@@ -213,7 +213,18 @@ export function controls(game) {
           '</p><span>花</span>'
         : ''
     })
-    change('text', s.t < s.until && !slip ? s.toast : '', (v) => ($('notice').textContent = v))
+    const speech = s.t < s.until && s.toast === s.speech
+    change('text', s.t < s.until && !slip ? s.toast : '', (v) => {
+      const notice = $('notice')
+      notice.classList.toggle('spoken', !!speech)
+      notice.textContent = v
+      if (speech && v.includes(' · ')) {
+        const [who, words] = v.split(' · ')
+        const badge = document.createElement('b')
+        badge.textContent = who
+        notice.replaceChildren(badge, document.createTextNode(words))
+      }
+    })
     const act =
       s.waiting >= 0
         ? '还有 ' + remaining(s) + ' 秒 · 取消候车'
@@ -221,7 +232,9 @@ export function controls(game) {
           ? '提前下车'
           : s.mode === 'sit'
             ? '起身'
-            : s.near?.name
+            : speech && (s.near?.id === 'resident' || s.near?.id === 'cat')
+              ? ''
+              : s.near?.name
     change('act', act || '', (v) => ($('action').innerHTML = v ? '<kbd>E</kbd>' + v : ''))
   }
   update()

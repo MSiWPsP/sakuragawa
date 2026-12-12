@@ -297,6 +297,7 @@ export function plantCrowns() {
     side: T.DoubleSide,
   })
   depth.defines = { ...depth.defines, CROWN_DEPTH: 1 }
+  mat.userData.canopy = true
   const breeze = { value: 0 },
     toward = { value: V() },
     sunlight = { value: 1 }

@@ -344,6 +344,31 @@ export function rod(a, b, r, color, r2 = r, m = solids, seg = 7) {
 export function plane(x, y, z, w, h, m, color = 0xffffff, ry = 0, rx = 0, rz = 0, u = 1, v = 1) {
   stamp(m.userData.tuft ? tuft : rect, x, y, z, w, h, m.userData.tuft ? h : 1, color, m, rx, ry, rz, u, v)
 }
+// Address a tile on a shared sheet without allocating a material per product.
+export function decal(
+  x,
+  y,
+  z,
+  w,
+  h,
+  material,
+  tile,
+  columns,
+  rows,
+  rx = 0,
+  ry = 0,
+  rz = 0,
+  geometry = rect,
+  d = 1,
+) {
+  const b = batch(material, local(x, y, z))
+  const i = b.uv.length
+  stamp(geometry, x, y, z, w, h, d, 0xffffff, material, rx, ry, rz, 0.987 / columns, 0.987 / rows)
+  for (let j = i; j < b.uv.length; j += 2) {
+    b.uv[j] += ((tile % columns) + 0.0065) / columns
+    b.uv[j + 1] += 1 - (Math.floor(tile / columns) + 0.9935) / rows
+  }
+}
 export function floor(x, y, z, w, d, m, color = 0xffffff, u = 1, v = 1, ry = 0) {
   plane(x, y, z, w, d, m, color, ry, -pi / 2, 0, u, v)
 }

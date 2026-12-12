@@ -1,3 +1,4 @@
+import { cat } from './cats.js'
 import {
   moving,
   effects,
@@ -403,47 +404,6 @@ function post(x, z) {
     shade(0, 0, 1.348, 1.373)
   })
 }
-function cat(x, z, yaw, col) {
-  const pet = moving(() => {
-    shade(0, 0, 1.151, 0.9)
-    oval(0, 0.232, 0, 0.179, 0.249, 0.238, col)
-    oval(0, 0.232, 0.132, 0.132, 0.19, 0.132, cream)
-    oval(0, 0.487, 0.12, 0.194, 0.168, 0.171, col)
-    for (let s of [-1, 1]) {
-      tube(s * 0.121, 0.618, 0.117, 0.085, 0.194, col, 0.006, 4)
-      oval(s * 0.084, 0.499, 0.269, 0.024, 0.03, 0.015, dark)
-      oval(s * 0.091, 0.073, 0.19, 0.071, 0.078, 0.106, cream)
-      for (let j = 0; j < 3; j++)
-        rod(
-          [s * 0.085, 0.437 + j * 0.01, 0.268],
-          [s * 0.23, 0.397 + j * 0.037, 0.286],
-          0.004,
-          cream,
-          0.002,
-          detail,
-          4,
-        )
-    }
-    oval(0, 0.45, 0.277, 0.058, 0.04, 0.026, cream)
-    oval(0, 0.467, 0.303, 0.021, 0.014, 0.012, '#9e6759')
-    rod([0.027, 0.107, -0.081], [0.35, 0.073, -0.115], 0.052, col, 0.038)
-    rod([0.35, 0.073, -0.115], [0.402, 0.107, 0.238], 0.039, col, 0.026)
-  })
-  pet.position.set(x, 0, z)
-  pet.rotation.y = yaw
-  action(x, z, 1.72, 'cat', '摸摸小猫')
-  effects.push((s) => {
-    const d = Math.hypot(x - s.x, z - s.z)
-    let yawGoal = d < 3.6 ? Math.atan2(s.x - x, s.z - z) : yaw + 0.11 * sin(s.t * 1.62 + x)
-    const a = yawGoal - pet.rotation.y
-    pet.rotation.y += Math.atan2(sin(a), cos(a)) * 0.107
-    const t = s.t - s.petTime
-    const joy = t < 1.66 && d < 2.35
-    pet.rotation.z = joy ? 0.113 * sin(t * 11) : 0
-    pet.position.y = joy ? 0.132 * Math.abs(sin(t * 5.68)) * (1 - t / 1.66) : 0
-    pet.scale.y = 1 + sin(s.t * 3.19 + z) * 0.014
-  })
-}
 export function places() {
   shrine()
   canal()
@@ -465,7 +425,7 @@ export function places() {
   post(-3.73, 7.48)
   post(11.764, 15.916)
   cat(-7.263, 7.88, 0.019, '#e09b4d')
-  cat(12.13, -21.3, -1.528, '#53525a')
+  cat(10.87, -19.53, -0.31, '#53525a')
   cat(-21.631, 9.237, 1.57, '#f9dfb0')
   townEdge()
 }
