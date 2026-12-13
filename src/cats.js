@@ -1,6 +1,29 @@
 import { sin, cos, clamp, action, collider, effects } from './kit.js'
 import { puppet, angle, blink } from './puppet.js'
 
+const paths = []
+export function updateCats(s, dt) {
+  for (const cat of paths) {
+    const direction = s.rain > 0.13 ? 1 : s.rain < 0.05 ? -1 : 0
+    const next = clamp(cat.u + (direction * dt * 1.56) / cat.span, 0, 1)
+    const z = cat.start - cat.span * next
+    const x = cat.fromX + cat.dx * next
+    const close = Math.hypot(x - s.x, z - s.z) < 0.51
+    const busy = s.t - s.petTime < 2.58 && Math.hypot(cat.x - s.x, cat.z - s.z) < 2.36
+    cat.moving =
+      next !== cat.u &&
+      !busy &&
+      !(close && Math.hypot(x - s.x, z - s.z) < Math.hypot(cat.x - s.x, cat.z - s.z))
+    if (cat.moving) {
+      cat.u = next
+      cat.z = cat.action.z = cat.bounds.z = z
+      cat.x = cat.action.x = cat.bounds.x = x
+      cat.facing = direction === 1 ? Math.PI : 0
+    }
+  }
+}
+export const catPositions = () =>
+  paths.map((c) => ({ x: c.x, z: +c.z.toFixed(3), sheltered: c.u === 1, moving: c.moving }))
 export function cat(x, z, yaw, col) {
   const dark = col === '#53525a',
     peach = col === '#f9dfb0'
@@ -179,10 +202,29 @@ export function cat(x, z, yaw, col) {
   const body = done(1, 1.08)
   body.position.set(x, 0, z)
   body.rotation.y = yaw
-  action(x, z, 1.76, 'cat', '摸摸小猫')
-  collider(x, z, 0.31, 0.32, 'cat')
+  const path = {
+    x,
+    z,
+    fromX: x,
+    dx: dark ? -0.954 : 0,
+    start: z,
+    u: 0,
+    span: dark ? 3.18 : peach ? 1.015 : 0.49,
+    moving: false,
+    action: action(x, z, 1.76, 'cat', '摸摸小猫'),
+    bounds: collider(x, z, 0.31, 0.32, 'cat'),
+  }
+  paths.push(path)
   let previous = 0
   effects.push((s) => {
+    x = path.x
+    body.position.x = x
+    z = path.z
+    const stride = path.moving ? sin(s.t * 21) : 0
+    body.position.z = z
+    body.position.y = (dark ? 0.112 * clamp((-z - 20.76) / 0.27, 0, 1) : 0) + Math.abs(stride) * 0.065
+    body.scale.y = 1 + Math.abs(stride) * 0.053
+    paws[0].rotation.x = stride * 0.37
     const d = Math.hypot(x - s.x, z - s.z),
       dt = Math.min(0.25, s.t - previous)
     previous = s.t
@@ -192,13 +234,18 @@ export function cat(x, z, yaw, col) {
       pet = t - s.petTime
     const joy = d < 2.43 && pet < 2.55 ? sin((Math.PI * pet) / 2.55) : 0
     const neighbor =
-      d > 4.2 && s.life.locals.find((f) => Math.abs(f.x - x) < 2.16 && Math.abs(f.z - z) < 2.16)
-    const glance = neighbor
-      ? Math.atan2(neighbor.x - x, neighbor.z - z)
-      : d < 4.2
-        ? Math.atan2(s.x - x, s.z - z)
-        : yaw + 0.21 * sin(t * 0.93 + x)
-    body.rotation.y += angle(glance - body.rotation.y) * (1 - Math.exp(-dt * 4.2))
+      d > 4.2 &&
+      s.life.locals.find((f) => !f.resting && Math.abs(f.x - x) < 2.16 && Math.abs(f.z - z) < 2.16)
+    const glance = path.moving
+      ? path.facing
+      : peach && path.u > 0.55
+        ? 0
+        : neighbor
+          ? Math.atan2(neighbor.x - x, neighbor.z - z)
+          : d < 4.2
+            ? Math.atan2(s.x - x, s.z - z)
+            : yaw + 0.21 * sin(t * 0.93 + x)
+    body.rotation.y += angle(glance - body.rotation.y) * (1 - Math.exp(-dt * (path.moving ? 14 : 4.2)))
     head.rotation.y = clamp(angle(glance - body.rotation.y), -0.57, 0.57) + joy * 0.27 * sin(pet * 5.1)
     head.rotation.z = 0.056 * sin(1.74 * t + x) + 0.3 * joy * sin(pet * 5)
     head.rotation.x =
@@ -214,7 +261,7 @@ export function cat(x, z, yaw, col) {
         (b.rotation.z =
           (i ? 1 : -1) * (0.054 + joy * 0.38 + 0.31 * Math.pow(Math.max(0, cos(t * 2.51 + i + x)), 22))),
     )
-    paws[1].rotation.x = -1.54 * joy
+    paws[1].rotation.x = -1.54 * joy - stride * 0.37
     paws[1].rotation.z = 0.39 * joy
     tail.forEach((b, i) => {
       b.rotation.y = i === 0 ? -2.31 : 0.239 + 0.071 * sin(t * 2.21 - i * 0.44)
@@ -222,6 +269,7 @@ export function cat(x, z, yaw, col) {
     })
     if (d < 2.4)
       s.catState = {
+        sheltered: path.u === 1,
         color: dark ? '黑白' : peach ? '奶油' : '橘白',
         action: joy > 0.01 ? '蹭手' : face.scale.y < 0.3 ? '眨眼' : '抬头',
       }

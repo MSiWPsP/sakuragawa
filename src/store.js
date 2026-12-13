@@ -146,7 +146,7 @@ function entrance() {
   effects.push((s) => {
     const d = (a) => Math.max(Math.abs(a.x + 8.996) * 1.027, Math.abs(a.z - 7.06))
     let nearest = d(s)
-    for (const a of s.life.locals) nearest = Math.min(nearest, d(a))
+    for (const a of s.life.locals) if (!a.resting) nearest = Math.min(nearest, d(a))
     const goal = clamp((2.13 - nearest) / 0.972, 0, 1)
     const dt = Math.min(0.72, s.t - last)
     last = s.t
@@ -176,6 +176,10 @@ export function store() {
       box(0, 3.148, z, 8.78, 0.086, 0.173, '#fffbe1', lit)
       for (let x of [-3, 0, 3]) lamp(x, 3.05, z, 0.91)
     }
+    // Metal canopy and drip rail over the forecourt.
+    box(0, 3.049, 0.851, 9.995, 0.081, 1.038, silver)
+    box(0, 3.053, 1.328, 10.015, 0.107, 0.086, jade)
+    for (const x of [-3, 0, 3]) box(x, 3.002, 0.971, 2.413, 0.022, 0.092, ivory, lit)
     interior()
     frontPosters()
     entrance()

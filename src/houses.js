@@ -1,3 +1,4 @@
+import { roofAt } from './shelter.js'
 import * as T from 'three'
 import {
   at,
@@ -177,6 +178,7 @@ export function home(x, z, yaw, w = 7, d = 7, kind = -1, low = false) {
       for (let sz of [-1, 1]) box(sx * w * 0.496, h / 2, sz * d * 0.496, 0.173, h, 0.17, timber)
     box(0, h - 0.124, 0, w + 0.19, 0.241, d + 0.171, timber)
     if (!low) box(0, 2.973, 0, w + 0.126, 0.216, d + 0.148, timber)
+    roofAt(x, z, d + 1.04, w + 1.04, h + 0.18)
     roof(w, d, h, low ? 1.38 : 1.73, top, timber, side)
     // Shop front and the private entrance.
     at(0, 0, d / 2, 0, () => {

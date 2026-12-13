@@ -339,8 +339,10 @@ export function gulls() {
     scene.add(bird)
     birds.push(bird)
   }
-  return (t) => {
+  return (s) => {
+    const t = s.t
     for (let [j, b] of birds.entries()) {
+      b.visible = s.night < 0.79 && s.rain < 0.37
       const q = t * 0.087 + j * 0.549
       b.position.set(
         8 + 35 * sin(q) + 4 * sin(j),
@@ -445,9 +447,9 @@ export function petals() {
     afloat = make(1620, true)
   return (s, pos) => {
     viewer.value.copy(pos)
-    motion.value = s.t * (s.quietMotion ? 0.28 : 1)
+    motion.value = s.gust * (s.quietMotion ? 0.28 : 1)
     trainZ.value = s.rail.z
-    airborne.count = s.low ? 890 : 1610
+    airborne.count = Math.round((s.low ? 890 : 1610) * (1 - 0.84 * s.rain))
     afloat.visible = Math.abs(pos.x + 27) < 21
     afloat.count = s.low ? 820 : 1620
   }

@@ -1,3 +1,6 @@
+import { updateCats, catPositions } from './cats.js'
+import { updateShelter } from './shelter.js'
+import { climate, setMinute, forecast, tickClimate, climateState, weatherNames } from './climate.js'
 import { obstacles, interactions, TAU, sin, cos, clamp, mix } from './kit.js'
 import { stops, railX } from './rail.js'
 import { heightAt, bridges } from './places.js'
@@ -88,7 +91,7 @@ export function walk(screen, life) {
     zone: 0,
     rail,
     life,
-    clock: 0,
+    ...climate(),
     target: 0,
     fov: 62,
     photo: false,
@@ -168,8 +171,7 @@ export function walk(screen, life) {
     note(s.stamps === 63 ? '六枚纪念章已集齐 · 谢谢你来樱川町' : '收集纪念章 · ' + sights[i].name, 2.95)
   }
   function setTime() {
-    s.target = (s.target + 1) % 3
-    s.clock = s.target
+    setMinute(s, [1070, 1215, 930][s.target])
     s.started = true
   }
   function snapMode() {
@@ -333,9 +335,11 @@ export function walk(screen, life) {
   }
   const pressed = (k) => (keys.has(k) ? 1 : 0)
   function tick(dt) {
-    if (s.panel || document.hidden) return
+    if ((s.panel && s.panel !== 'climate') || document.hidden) return
     s.t += dt
+    tickClimate(s, dt)
     runTrain(dt)
+    updateCats(s, dt)
     life.tick(s, dt)
     let x = pressed('KeyD') - pressed('KeyA') + stick.x,
       z = pressed('KeyW') - pressed('KeyS') + pressed('ArrowUp') - pressed('ArrowDown') - stick.y
@@ -413,9 +417,37 @@ export function walk(screen, life) {
       if (t >= 2.53) s.petView = null
     }
     s.eye = mix(s.eye, head - crouch, 1 - Math.exp(-dt * 19))
+    updateShelter(s)
   }
   let save = () => {}
   function command(id) {
+    if (id.startsWith('sky-')) {
+      forecast(s, id.slice(4))
+      return
+    }
+    if (id.startsWith('pace-')) {
+      s.pace = Number(id.slice(5))
+      return
+    }
+    if (id.startsWith('hour-')) {
+      setMinute(s, Number(id.slice(5)))
+      return
+    }
+    if (id === 'rainWalk') {
+      setMinute(s, 1090)
+      forecast(s, 'rain')
+      s.parasol = true
+      panel()
+      return
+    }
+    if (id === 'umbrella') {
+      s.parasol = !s.parasol
+      return
+    }
+    if (id === 'reflect') {
+      s.reflections = { auto: 'on', on: 'off', off: 'auto' }[s.reflections]
+      return
+    }
     if (id === 'mute') {
       audio.toggle()
       return
@@ -469,6 +501,12 @@ export function walk(screen, life) {
       else if (!s.locked) panel('help')
       return
     }
+    if (
+      s.panel === 'climate' &&
+      e.target.matches?.('input,button') &&
+      (k.startsWith('Arrow') || k === 'Space' || k === 'Enter')
+    )
+      return
     if (k === 'Space' || k.startsWith('Arrow')) e.preventDefault()
     if (e.repeat) return
     if (k === 'KeyM') {
@@ -479,7 +517,21 @@ export function walk(screen, life) {
       fullscreen()
       return
     }
+    if (k === 'KeyB') {
+      panel('climate')
+      return
+    }
     if (s.panel) return
+    if (k === 'KeyU') {
+      command('umbrella')
+      return
+    }
+    if (k === 'KeyY') {
+      const next = { sun: 'rain', rain: 'storm', storm: 'clearing', clearing: 'sun' }[s.skyMode]
+      forecast(s, next)
+      note(weatherNames[next], 1.5)
+      return
+    }
     if (k === 'KeyH') {
       s.hidden = !s.hidden
       return
@@ -588,6 +640,7 @@ export function describe(s, renderer) {
     inside: s.inside,
     area: sights[s.zone].name,
     sky: s.target,
+    climate: climateState(s),
     audio: audio.enabled,
     locked: s.locked,
     hidden: s.hidden,
@@ -596,6 +649,7 @@ export function describe(s, renderer) {
     near: s.near?.id,
     doorOpen: +(s.door || 0).toFixed(2),
     cat: s.catState,
+    cats: catPositions(),
     residents: s.life.describe(s),
     message: s.until > s.t ? s.toast : '',
     nearby: interactions

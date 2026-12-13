@@ -164,11 +164,15 @@ export function collider(x, z, w, d, tag = 'wall') {
   const a = local(x, 0, z),
     u = Math.abs(cs) * w + Math.abs(sn) * d,
     v = Math.abs(sn) * w + Math.abs(cs) * d
-  obstacles.push({ x: a.x, z: a.z, w: u / 2, d: v / 2, tag })
+  const obstacle = { x: a.x, z: a.z, w: u / 2, d: v / 2, tag }
+  obstacles.push(obstacle)
+  return obstacle
 }
 export function action(x, z, r, id, name) {
   const p = local(x, 0, z)
-  interactions.push({ x: p.x, z: p.z, r, id, name })
+  const interaction = { x: p.x, z: p.z, r, id, name }
+  interactions.push(interaction)
+  return interaction
 }
 export function moving(fn) {
   flush()

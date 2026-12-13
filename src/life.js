@@ -1,3 +1,4 @@
+import { covered } from './shelter.js'
 import { resident } from './people.js'
 import { angle } from './puppet.js'
 import { clamp, pi, TAU, cos, sin, mix, obstacles } from './kit.js'
@@ -314,6 +315,7 @@ export function townLife() {
       hair,
       size,
       offset: i * 2.739 + 0.8,
+      rainColor: ['#fdb8bf', '#98c9ea', '#e8eef2', '#c8e4e8', '#eee5ab', '#bdb2ec'][i % 6],
       trim: ['#b62f4c', '#d99554', '#e26746', '#466a78'][i % 4],
       skin: ['#ffdbc1', '#f6c7a6', '#ffd5b4', '#edb48a'][i % 4],
       iris: ['#975a38', '#527478', '#9a5b39', '#665485'][i % 4],
@@ -341,6 +343,10 @@ export function townLife() {
       index: 0,
       walk: 0,
       phase: o.offset,
+      canopy: 0,
+      resting: false,
+      restHour: o.clerk || name === '修' ? 0 : 19.5 + ((i * 7) % 13) * 0.33,
+      refuge: { 美咲: 3, 健二: 0, 奈绪: 0, 凉: 2 }[name],
       pace: o.clerk ? 0.64 : 1.04 + ((i * 7) % 11) * 0.043,
       clerk: o.clerk,
       talk: -1,
@@ -375,7 +381,7 @@ export function townLife() {
           b < -39.89 ||
           Math.abs(a + 27) < 5.2 ||
           obstacles.some((o) => Math.abs(a - o.x) < o.w + 0.28 && Math.abs(b - o.z) < o.d + 0.28) ||
-          locals.some((g) => g !== f && Math.hypot(a - g.x, b - g.z) < 0.59)
+          locals.some((g) => !g.resting && g !== f && Math.hypot(a - g.x, b - g.z) < 0.59)
         ) {
           ok = false
           break
@@ -386,6 +392,16 @@ export function townLife() {
   }
   function tick(s, dt) {
     for (const f of locals) {
+      const raining = s.rain > 0.128
+      const distanceToEye = Math.hypot(f.x - s.x, f.z - s.z)
+      const closing = f.restHour && (s.minute > f.restHour * 60 || s.minute < 337)
+      // Change shifts beyond the near field so nobody disappears mid-greeting.
+      if ((s.t > f.talk && distanceToEye > 10) || s.t < 0.1) f.resting = !!closing
+      if (f.resting) continue
+      const underRoof = !!covered(f.x, f.z)
+      const outside = raining && !f.clerk && !underRoof
+      f.canopy = clamp(f.canopy + dt * (outside ? 2.44 : -3.92), 0, 1)
+      const waitingOutRain = raining && f.index === f.refuge && underRoof && !f.via
       let heading = f.yaw,
         distance = 0
       const talking = s.t < f.talk
@@ -405,8 +421,12 @@ export function townLife() {
         }
         heading = Math.atan2(s.x - f.x, s.z - f.z)
         f.activity = '接待顾客'
+      } else if (waitingOutRain) {
+        heading = stop[3] ?? f.yaw
+        f.activity = '避雨'
+        f.wait = 0
       } else if (f.wait > 0) {
-        f.wait -= dt
+        f.wait -= dt * (outside && f.refuge !== undefined ? 5 : 1)
         if (f.activity === '候车' && Math.abs(s.rail.z - f.z) < 15 && s.rail.travel) {
           heading = Math.atan2(5.73 - f.x, s.rail.z - f.z)
           f.wait = Math.max(f.wait, 0.65)
@@ -425,6 +445,7 @@ export function townLife() {
         } else {
           heading = Math.atan2(dx, dz)
           let speed = f.pace * clamp(1.43 - Math.abs(angle(heading - f.yaw)) * 0.77, 0, 1)
+          if (outside) speed *= f.refuge !== undefined ? 1.86 : 1.14
           if (pause) speed *= clamp(len * 2.91, 0.34, 1)
           const forward = ((s.x - f.x) * dx + (s.z - f.z) * dz) / len
           const aside = ((s.x - f.x) * dz - (s.z - f.z) * dx) / len
@@ -437,7 +458,7 @@ export function townLife() {
             }
           }
           for (const g of locals) {
-            if (f === g || Math.abs(f.x - g.x) > 0.78 || Math.abs(f.z - g.z) > 0.78) continue
+            if (g.resting || f === g || Math.abs(f.x - g.x) > 0.78 || Math.abs(f.z - g.z) > 0.78) continue
             if (
               (g.x - f.x) * dx + (g.z - f.z) * dz > 0 &&
               Math.hypot(g.x - f.x, g.z - f.z) < 0.55 &&
@@ -461,6 +482,7 @@ export function townLife() {
     let selected = null,
       best = 1.98
     for (const f of locals) {
+      if (f.resting) continue
       const x = f.x - s.x,
         z = f.z - s.z,
         d = Math.hypot(x, z)
@@ -486,21 +508,34 @@ export function townLife() {
     f.since = s.t
     f.talk = s.t + 3.35
     f.retry = f.talk + 0.4
+    if (s.rain > 0.14) {
+      const words = f.clerk
+        ? '外面雨大，进来暖暖身子吧。'
+        : f.activity === '避雨'
+          ? '我在这里等雨小一点，一起吗？'
+          : f.canopy > 0.5
+            ? s.shade
+              ? '雨声这么轻，电车还没到就能听见车铃了。'
+              : '小心脚下的水洼，别忘了撑伞。'
+            : '屋檐下还有位置，过来躲一会儿雨吧。'
+      return f.name + ' · ' + words
+    }
     return f.name + ' · ' + (actions[f.activity] || (s.target === 2 ? f.night : f.day))
   }
   function draw(s) {
     for (const f of locals) {
       const d = Math.hypot(s.x - f.x, s.z - f.z)
-      f.body.visible = d < (s.low ? 28 : 42) && d > 0.33
+      f.body.visible = !f.resting && d < (s.low ? 28 : 42) && d > 0.33
       if (f.body.visible) f.pose(f, s)
     }
   }
   function describe(s) {
     return locals
-      .filter((f) => Math.hypot(s.x - f.x, s.z - f.z) < 18)
+      .filter((f) => !f.resting && Math.hypot(s.x - f.x, s.z - f.z) < 18)
       .map((f) => ({
         name: f.name,
         role: f.job,
+        umbrella: f.canopy > 0.5,
         x: +f.x.toFixed(2),
         z: +f.z.toFixed(2),
         action: f.talk > s.t ? '打招呼' : f.activity,

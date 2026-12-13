@@ -1,9 +1,19 @@
+import { clockText, setMinute, weatherNames } from './climate.js'
 import { sights, remaining } from './walk.js'
 import { audio } from './sound.js'
 import { trees } from './nature.js'
 import { obstacles } from './kit.js'
 const $ = (id) => document.getElementById(id)
+const cloud = '<path d="M17 16H6a4.5 4.5 0 0 1-.3-9A6.2 6.2 0 0 1 17.6 8a4 4 0 1 1-.6 8Z"/>'
 const icons = {
+  rain: cloud + '<path d="m7 19-1 2m6-2-1 3m6-3-1 2"/>',
+  storm: cloud + '<path fill="currentColor" d="M13 11 9 17h3l-1 5 5-7h-4z"/>',
+  clearing:
+    '<path d="M7 11a5 5 0 0 1 9-4M10 1v2M4 4l1 1m13-1-1 1M1 10h2M19 9h2"/><path d="M17 21H7a4 4 0 1 1 1-7.9 5.4 5.4 0 0 1 10 1A3.5 3.5 0 0 1 17 21Z"/>',
+  auto: '<path d="M4 9A8.6 8.6 0 0 1 19 6l2 3M21 4v5h-5M20 15A8.6 8.6 0 0 1 5 18l-2-3m0 5v-5h5"/>',
+  umbrella:
+    '<path d="M2 13a10 10 0 0 1 20 0Q19 10 16 13Q12 10 8 13Q5 10 2 13ZM12 2v1m0 9v7a2.3 2.3 0 0 1-4.6 0"/>',
+  down: '<path d="m5 9 7 7 7-7"/>',
   camera:
     '<path d="m8 5 1.4-2h5.2L16 5h3.5A2.5 2.5 0 0 1 22 7.5v10a2.5 2.5 0 0 1-2.5 2.5h-15A2.5 2.5 0 0 1 2 17.5v-10A2.5 2.5 0 0 1 4.5 5z"/><circle cx="12" cy="12.5" r="4.2"/><path d="M18.6 8.4h.1"/>',
   menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
@@ -87,8 +97,7 @@ function mapArtwork() {
 }
 const pointer =
   '<path d="M0 0-5-9Q0-11 5-9Z" fill="#de466b33"/><path d="m0-3.32-2.16 5.21 2.16-.8 2.16.8Z" stroke="#fff" stroke-linejoin="round" stroke-width=".62" fill="#d73d59"/>'
-const times = ['15:30', '17:50', '20:15'],
-  skies = ['sun', 'sunset', 'moon']
+const skies = ['sun', 'sunset', 'moon']
 export function controls(game) {
   const { s, command, warp } = game
   document.querySelectorAll('[data-icon]').forEach((el) => (el.innerHTML = icon(el.dataset.icon)))
@@ -119,6 +128,16 @@ export function controls(game) {
     else command(b.dataset.do === 'closePhoto' ? 'photo' : b.dataset.do)
     update()
   })
+  $('timeline').addEventListener('input', (e) => {
+    setMinute(s, +e.target.value)
+    update()
+  })
+  $('overlay').addEventListener('click', (e) => {
+    if (s.panel === 'climate' && e.target === $('overlay')) {
+      command('close')
+      update()
+    }
+  })
   let before = {}
   function change(key, value, fn) {
     if (before[key] === value) return
@@ -135,10 +154,40 @@ export function controls(game) {
         s.moved ? 'playing' : '',
       ].join(' ')
     })
-    change('time', s.target, (i) => {
-      $('clock').innerHTML = icon(skies[i]) + times[i]
-      $('phTime').innerHTML = icon(skies[i])
-    })
+    change(
+      'time',
+      [
+        Math.floor(s.minute),
+        s.target,
+        s.skyMode,
+        s.pace,
+        s.weather,
+        s.parasol,
+        s.reflections,
+        s.panel,
+      ].join(),
+      () => {
+        const text = clockText(s.minute),
+          glyph = s.skyMode === 'sun' ? skies[s.target] : s.skyMode
+        $('clock').innerHTML = icon(glyph) + text + icon('down')
+        $('phTime').innerHTML = icon(skies[s.target])
+        $('clock').setAttribute('aria-expanded', s.panel === 'climate')
+        $('reading').textContent = text
+        $('forecast').textContent = weatherNames[s.skyMode] + (s.weather === 'auto' ? ' · 自动' : '')
+        $('timeline').value = Math.floor(s.minute)
+        $('timeline').setAttribute('aria-valuetext', text)
+        $('parasol').hidden = !s.parasol && !['storm', 'rain'].includes(s.skyMode)
+        $('parasol').setAttribute('aria-pressed', s.parasol)
+        $('parasolText').textContent = s.parasol ? '收起雨伞' : '撑开雨伞'
+        $('reflections').textContent =
+          '倒影 · ' + { auto: '自动', on: '开启', off: '关闭' }[s.reflections]
+        for (const b of document.querySelectorAll('.switches button,.forecast button'))
+          b.setAttribute(
+            'aria-pressed',
+            b.dataset.do === 'sky-' + s.weather || b.dataset.do === 'pace-' + s.pace,
+          )
+      },
+    )
     change('sound', audio.enabled, (v) => {
       $('audio').innerHTML = icon(v ? 'sound' : 'mute')
       $('audio').setAttribute('aria-pressed', v)
@@ -167,7 +216,8 @@ export function controls(game) {
     )
     change('panel', s.panel, (p) => {
       $('overlay').classList.toggle('open', !!p)
-      for (let id of ['map', 'help']) $(id).classList.toggle('open', id === p)
+      $('overlay').classList.toggle('skyPanel', p === 'climate')
+      for (let id of ['map', 'help', 'climate']) $(id).classList.toggle('open', id === p)
     })
     change('qty', s.low, (v) => ($('quality').textContent = '画质 · ' + (v ? '流畅' : '精细')))
     change('bob', s.quietMotion, (v) => ($('motion').textContent = '步行起伏 · ' + (v ? '关' : '开')))

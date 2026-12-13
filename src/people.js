@@ -1,3 +1,4 @@
+import { residentUmbrella } from './umbrella.js'
 import { Color } from 'three'
 import { puppet, blink, angle } from './puppet.js'
 import { sin, cos, clamp, pi, TAU } from './kit.js'
@@ -462,6 +463,7 @@ export function resident(o) {
     box(carry, 0, -0.355, 0, 0.126, 0.043, 0.296, shade(cloth, 0.65))
   }
   const body = done(o.size)
+  const umbrella = residentUmbrella(body, arms.find((a) => a.s === 1).hand, o.rainColor)
   function pose(f, s) {
     const w = f.walk,
       step = f.phase,
@@ -503,7 +505,7 @@ export function resident(o) {
       foot.rotation.x = -thigh.rotation.x - shin.rotation.x + 0.2 * rise * w
     }
     for (const { arm, elbow, hand, s: side } of arms) {
-      const raised = side === 1 && !clerk ? wave : 0
+      const raised = side === 1 && !clerk ? wave * (1 - f.canopy) : 0
       const browsing =
         side === 1 && (f.activity === '挑选商品' || f.activity === '整理热食') && !greet
           ? 0.525 + 0.23 * sin(t * 2.34)
@@ -515,11 +517,18 @@ export function resident(o) {
       elbow.rotation.x = -0.13 - 0.14 * w - browsing - 0.39 * raised
       elbow.rotation.z = raised * (1.86 + 0.29 * sin(t * 10))
       hand.rotation.z = 0.24 * raised * cos(10 * t)
+      if (side === 1 && f.canopy > 0) {
+        arm.rotation.x += (-0.246 - arm.rotation.x) * f.canopy
+        elbow.rotation.x += (-1.984 - elbow.rotation.x) * f.canopy
+        elbow.rotation.z *= 1 - f.canopy
+        arm.rotation.z += (0.14 - arm.rotation.z) * f.canopy
+      }
       if (side === -1) {
         carry.rotation.x = -arm.rotation.x - elbow.rotation.x
         carry.rotation.z = -arm.rotation.z
       }
     }
+    umbrella(f)
   }
   return { body, pose }
 }

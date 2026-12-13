@@ -303,8 +303,8 @@ export function plantCrowns() {
     toward = { value: V() },
     sunlight = { value: 1 }
   effects.push((s) => {
-    breeze.value = s.t * (s.quietMotion ? 0.28 : 1)
-    sunlight.value = [1, 0.78, 0.06][s.target]
+    breeze.value = s.gust * (s.quietMotion ? 0.28 : 1)
+    sunlight.value = (1 - 0.94 * s.night) * (1 - 0.88 * s.cloud)
     toward.value.subVectors(sun.position, sun.target.position).normalize()
   })
   for (const material of [mat, depth]) {
@@ -395,7 +395,7 @@ export function plantCrowns() {
   patches.clear()
 
   // The moving canopy and the buildings need different shadow coordinates.
-  // Draw the flowers only once per time preset, then sample this depth buffer
+  // Draw the flowers only when the sun shadow changes, then sample this depth buffer
   // with the same wind that moves the petals. The fast path shares one shadow map.
   const leafDepth = new T.DepthTexture(1, 1, T.UnsignedIntType)
   leafDepth.compareFunction = T.LessEqualCompare

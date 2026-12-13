@@ -1,4 +1,7 @@
 import { mobileResolution, pixelRatio } from './display.js'
+import { playerUmbrella } from './umbrella.js'
+import { rainfall } from './rain.js'
+import { updateShelter } from './shelter.js'
 import { townLife } from './life.js'
 import * as T from 'three'
 import { scene, flush, clamp, sin, effects, lampLocations, mobile } from './kit.js'
@@ -47,8 +50,10 @@ function start() {
   const flakes = petals(),
     flock = gulls()
   const life = townLife()
+  const rain = rainfall(camera),
+    umbrella = playerUmbrella()
   const lighting = lightingPipeline(renderer, camera, crowns),
-    lamplight = bakeLamplight(lampLocations, trees, railX, crowns)
+    lamplight = bakeLamplight(lampLocations, trees, railX, crowns, rain)
   renderer.info.autoReset = false
   let frameNumber = 0
   const game = walk(screen, life),
@@ -101,14 +106,17 @@ function start() {
     interior.visible = !tram.visible
     renderer.info.reset()
     s.frame = ++frameNumber
-    atmosphere(s.t, camera, s.clock, renderer)
+    updateShelter(s)
+    atmosphere(s, camera, renderer)
+    umbrella(s)
     life.draw(s)
     s.catState = null
     for (let update of effects) update(s)
     flakes(s, camera.position)
-    flock(s.t)
+    flock(s)
     lamplight(s, renderer)
     crowns.prepare(renderer, s)
+    rain.update(renderer, s)
     reflect(renderer, camera, s)
     lighting.render(s)
     ui()
@@ -154,7 +162,7 @@ function start() {
     if (elapsed < (software ? 98 : !mobile && s.low ? 20 : 10)) return
     const dt = Math.min(elapsed / 1000, software ? 0.27 : 0.1)
     last = now
-    if (s.panel) {
+    if (s.panel && s.panel !== 'climate') {
       resolution.reset()
       if (redraw) draw()
       else ui()

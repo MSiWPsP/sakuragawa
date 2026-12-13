@@ -1,3 +1,4 @@
+import { surfaceGLSL } from './rain.js'
 import * as T from 'three'
 import { scene, V, clamp, smallDevice, mobile } from './kit.js'
 import { sun } from './sky.js'
@@ -239,9 +240,9 @@ export function lightingPipeline(renderer, camera, crowns) {
       u.toSun.value
         .subVectors(sun.position, sun.target.position)
         .transformDirection(camera.matrixWorldInverse)
-      u.sunTint.value.copy(sun.color)
-      u.night.value = s.target * 0.5
-      u.gold.value = s.target === 1 ? 1 : 0
+      u.sunTint.value.copy(sun.color).multiplyScalar(1 - s.cloud * 0.97)
+      u.night.value = s.lamps
+      u.gold.value = s.gold
       pass(contactPass, shade)
       pass(lightPass, beam)
       pass(brightPass, halo)
@@ -255,7 +256,7 @@ export function lightingPipeline(renderer, camera, crowns) {
 
 // Static lights are baked into four height slices. Each lamp illuminates nearby
 // walls, branches and the ground without one fragment-light loop per lantern.
-export function bakeLamplight(points, trees, railX, { canopy, movingShade, breeze }) {
+export function bakeLamplight(points, trees, railX, { canopy, movingShade, breeze }, rain) {
   const side = 384,
     texels = new Uint8Array(side * side * 4)
   const lights = points.map((p) => [p.x, p.y, p.z, 0.34, 4.15])
@@ -327,9 +328,10 @@ export function bakeLamplight(points, trees, railX, { canopy, movingShade, breez
   for (const mat of materials) {
     const init = mat.onBeforeCompile,
       key = mat.customProgramCacheKey()
-    mat.customProgramCacheKey = () => key + '-lantern'
+    mat.customProgramCacheKey = () => key + (mat.userData.pavement ? '-wet' : '-lantern')
     mat.onBeforeCompile = (source, renderer) => {
       init.call(mat, source, renderer)
+      if (mat.userData.pavement) Object.assign(source.uniforms, rain.uniforms)
       Object.assign(source.uniforms, {
         lanternMap,
         lampMix,
@@ -365,6 +367,7 @@ export function bakeLamplight(points, trees, railX, { canopy, movingShade, breez
     uniform float breeze;
     uniform vec2 tram,sunSlope;
     uniform float lampMix;
+    ${mat.userData.pavement ? surfaceGLSL : ''}
    ` +
         source.fragmentShader.replace(
           '#include <opaque_fragment>',
@@ -429,6 +432,7 @@ export function bakeLamplight(points, trees, railX, { canopy, movingShade, breez
      float litSurface=max(max(outgoingLight.r,outgoingLight.g),outgoingLight.b);
      outgoingLight+=bounce*(diffuseColor.rgb+.028)*vec3(1.,.458,.237)*(1.-smoothstep(.31,.98,litSurface))*(1.-.74*shop);
    }
+   ${mat.userData.pavement ? 'outgoingLight=roadLight(outgoingLight,lampWorld);' : ''}
    #include <opaque_fragment>
    `,
         )
@@ -436,9 +440,11 @@ export function bakeLamplight(points, trees, railX, { canopy, movingShade, breez
   }
   return (s, renderer) => {
     updateActors(s, renderer)
-    lampMix.value = [0, 0.44, 1.16][s.target]
+    lampMix.value = s.lamps * 1.16
     tram.value.y = s.rail.z
     const light = sun.position
-    sunSlope.value.set(light.x, light.z - sun.target.position.z).multiplyScalar(1 / light.y)
+    sunSlope.value
+      .set(light.x || 0.001, light.z - sun.target.position.z || 0.001)
+      .multiplyScalar(1 / light.y)
   }
 }

@@ -76,9 +76,10 @@ const pavement = (tiled) => {
   )
   const m = new T.MeshLambertMaterial({ map, vertexColors: true })
   m.userData.nocast = true
+  m.userData.pavement = true
   return m
 }
-const asphalt = pavement(false),
+export const asphalt = pavement(false),
   stone = pavement(true)
 export function street() {
   box(-1, -0.78, 4, 44, 1.52, 90, '#a4a59c')

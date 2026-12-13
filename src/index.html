@@ -29,11 +29,24 @@
         </div>
       </div>
       <div class="tools">
-        <button id="clock" data-do="time" title="切换时段 (T)" aria-label="切换时段"></button>
+        <button
+          id="clock"
+          data-do="climate"
+          title="时间与天气 (B)"
+          aria-label="时间与天气"
+          aria-controls="climate"
+        ></button>
         <button id="audio" data-do="mute" title="开关环境声与音乐 (V)" aria-label="开关声音"></button>
         <button data-icon="camera" data-do="photo" title="拍照模式 (P)" aria-label="拍照"></button>
         <button data-icon="menu" data-do="help" title="菜单与操作说明" aria-label="菜单"></button>
       </div>
+      <button
+        id="parasol"
+        data-do="umbrella"
+        aria-label="撑伞或收伞"
+        title="撑伞或收伞 (U)"
+        data-icon="umbrella"
+      ></button>
       <button data-do="map" id="locator" aria-label="打开小镇地图">
         <div class="mini">
           <svg viewBox="-18 -18 36 36" id="minisvg" aria-hidden="true">
@@ -55,6 +68,7 @@
         <span><kbd>Shift</kbd>奔跑</span>
         <span><i data-icon="mouse"></i>拖动视角</span>
         <span><kbd>E</kbd>互动</span>
+        <span><kbd>B</kbd>时间与天气</span>
       </div>
       <div id="finger">左侧移动 · 右侧滑动环视</div>
       <div id="aim"></div>
@@ -75,6 +89,42 @@
       </div>
     </div>
     <div id="overlay">
+      <section class="sheet" id="climate" aria-label="时间与天气">
+        <header>
+          <div>
+            <small>桜川町　/　空模様</small>
+            <h1>时间与天气</h1>
+          </div>
+          <button class="close" data-icon="x" data-do="close" aria-label="关闭"></button>
+        </header>
+        <div id="horizon">
+          <div><strong id="reading"></strong><span id="forecast"></span></div>
+          <input id="timeline" type="range" min="0" max="1439" step="1" aria-label="时间" />
+          <div class="times">
+            <button data-do="hour-350">清晨</button><button data-do="hour-720">正午</button
+            ><button data-do="hour-1070">黄昏</button><button data-do="hour-1215">夜晚</button>
+          </div>
+        </div>
+        <div class="pace">
+          <b>时间流速</b>
+          <div class="switches">
+            <button data-do="pace-0">暂停</button><button data-do="pace-1">1×</button
+            ><button data-do="pace-4">4×</button><button data-do="pace-12">12×</button>
+          </div>
+        </div>
+        <div class="forecast">
+          <button data-do="sky-auto"><i data-icon="auto"></i>自动</button>
+          <button data-do="sky-sun"><i data-icon="sun"></i>晴天</button>
+          <button data-do="sky-rain"><i data-icon="rain"></i>小雨</button>
+          <button data-do="sky-storm"><i data-icon="storm"></i>雷雨</button>
+          <button data-do="sky-clearing"><i data-icon="clearing"></i>雨后</button>
+        </div>
+        <div class="settings">
+          <button id="parasolText" data-do="umbrella"></button
+          ><button data-do="reflect" id="reflections"></button>
+        </div>
+        <button class="primary" data-do="rainWalk">撑伞看暮雨　·　18:10</button>
+      </section>
       <section class="sheet" id="map" aria-label="小镇地图">
         <header>
           <div>
@@ -120,8 +170,12 @@
           <div><b>V</b>开关声音</div>
           <div><b>H</b>隐藏界面</div>
           <div><b>F</b>全屏</div>
+          <div><b>B / Y</b>时间面板 / 换天气</div>
+          <div><b>U</b>撑伞或收伞</div>
         </div>
-        <p class="mobileTip">左手推动摇杆移动，推至边缘奔跑。右手滑动环视，点击提示互动。</p>
+        <p class="mobileTip">
+          左手推动摇杆移动，推至边缘奔跑。右手滑动环视，点击提示互动。轻点右上角时钟调整时间与天气。
+        </p>
         <div class="settings">
           <button data-do="quality" id="quality"></button><button data-do="motion" id="motion"></button>
           <button data-do="full">切换全屏</button><button data-do="home">回到起点</button>
