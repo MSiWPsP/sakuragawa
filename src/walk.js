@@ -43,7 +43,15 @@ export const sights = [
     icon: 'bridge',
     tip: '沿河寻找三座拱桥',
   },
-  { name: '樱川神社', x: 35, z: 14.15, yaw: 0, pitch: 0.132, icon: 'shrine', tip: '穿过鸟居，摇铃求签' },
+  {
+    name: '樱川神社',
+    x: 35,
+    z: 14.15,
+    yaw: 0,
+    pitch: 0.132,
+    icon: 'shrine',
+    tip: '穿过鸟居，摇铃求签',
+  },
   {
     name: '海岸通',
     x: -10.228,
@@ -99,9 +107,14 @@ export function walk(screen, life) {
     waiting: -1,
     speed: 0,
     bob: 0,
+    stride: 0,
+    stepX: 0,
+    stepZ: 0,
+    lift: 0,
     vx: 0,
     vz: 0,
     eye: 1.59,
+    lean: 0,
     moved: false,
     sea: null,
     toast: '',
@@ -125,7 +138,7 @@ export function walk(screen, life) {
   }
   function stop() {
     keys.clear()
-    stick.x = stick.y = s.vx = s.vz = s.speed = 0
+    stick.x = stick.y = s.vx = s.vz = s.speed = s.stepX = s.stepZ = 0
     $('thumb').style.transform = 'translate(0,0)'
   }
   function panel(id = '') {
@@ -140,6 +153,7 @@ export function walk(screen, life) {
     if (!to) return
     panel()
     s.petView = null
+    s.lean = 0
     s.mode = 'walk'
     s.waiting = -1
     s.sea = null
@@ -168,7 +182,10 @@ export function walk(screen, life) {
       localStorage.setItem('sakuragawa.journey', s.stamps)
     } catch {}
     audio.cue('stamp')
-    note(s.stamps === 63 ? '六枚纪念章已集齐 · 谢谢你来樱川町' : '收集纪念章 · ' + sights[i].name, 2.95)
+    note(
+      s.stamps === 63 ? '六枚纪念章已集齐 · 谢谢你来樱川町' : '收集纪念章 · ' + sights[i].name,
+      2.95,
+    )
   }
   function setTime() {
     setMinute(s, [1070, 1215, 930][s.target])
@@ -267,7 +284,26 @@ export function walk(screen, life) {
           const yaw = Math.atan2(s.x - a.x, s.z - a.z) - s.yaw
           const pan = Math.atan2(sin(yaw), cos(yaw))
           if (Math.abs(pan) < 1.27) {
-            s.petView = { pitch: s.pitch, yaw: s.yaw, pan, d: Math.hypot(s.x - a.x, s.z - a.z) }
+            const d = Math.hypot(s.x - a.x, s.z - a.z)
+            // Lean in for the stroke without moving the player's collider
+            // or letting the camera through a shop wall or the cat's shelter.
+            const toward = s.yaw + pan
+            let lean = 0
+            while (
+              lean + 0.04 < d - 0.79 &&
+              fits(s.x - sin(toward) * (lean + 0.04), s.z - cos(toward) * (lean + 0.04))
+            )
+              lean += 0.04
+            s.petView = {
+              pitch: s.pitch,
+              yaw: s.yaw,
+              pan,
+              d,
+              lean,
+              amount: 0,
+              cat: a,
+              left: s.shade,
+            }
           }
         }
         s.speech = '喵～ 小猫蹭了蹭你的手心'
@@ -282,7 +318,7 @@ export function walk(screen, life) {
       case 'sea':
         s.sea = [s.x, s.z]
         s.x = a.x
-        s.z = a.z + 0.943
+        s.z = a.z + 0.763
         s.yaw = -0.306
         s.pitch = 0.079
         s.mode = 'sit'
@@ -290,15 +326,15 @@ export function walk(screen, life) {
         break
     }
   }
+  function fits(x, z) {
+    if (x < -43.24 || x > 43.28 || z < -39.876 || z > 47.345) return false
+    if (x > -31.336 && x < -22.679 && !bridges.some((b) => Math.abs(z - b) < 1.637)) return false
+    for (const a of obstacles)
+      if (Math.abs(x - a.x) < a.w + 0.231 && Math.abs(z - a.z) < a.d + 0.231) return false
+    if (Math.abs(x - railX) < 1.689 && Math.abs(z - rail.z) < 10.706) return false
+    return true
+  }
   function move(dx, dz) {
-    function fits(x, z) {
-      if (x < -43.24 || x > 43.28 || z < -39.876 || z > 47.345) return false
-      if (x > -31.336 && x < -22.679 && !bridges.some((b) => Math.abs(z - b) < 1.637)) return false
-      for (const a of obstacles)
-        if (Math.abs(x - a.x) < a.w + 0.231 && Math.abs(z - a.z) < a.d + 0.231) return false
-      if (Math.abs(x - railX) < 1.689 && Math.abs(z - rail.z) < 10.706) return false
-      return true
-    }
     if (fits(s.x + dx, s.z)) s.x += dx
     if (fits(s.x, s.z + dz)) s.z += dz
   }
@@ -367,6 +403,14 @@ export function walk(screen, life) {
         oz = s.z
       move(s.vx * dt, s.vz * dt)
       s.speed = Math.hypot(s.x - ox, s.z - oz) / dt
+      // Local travel after collision resolution, so feet settle against a wall.
+      const dx = (s.x - ox) / dt,
+        dz = (s.z - oz) / dt
+      const scale = 1 / Math.max(3.32, s.speed)
+      const response = 1 - Math.exp(-dt * 15)
+      s.stepX = mix(s.stepX, (dx * cos(s.yaw) - dz * sin(s.yaw)) * scale, response)
+      s.stepZ = mix(s.stepZ, (dz * cos(s.yaw) + dx * sin(s.yaw)) * scale, response)
+      s.stride += (Math.PI * dt * s.speed) / (s.speed > 4 ? 1.69 : 1.47)
       if (s.speed > 0.05) {
         s.moved = s.started = true
         s.bob += dt * s.speed * 2.812
@@ -404,7 +448,7 @@ export function walk(screen, life) {
       if (s.x < -22.21 && s.x > -31.68) visit(3)
       if (near?.id.startsWith('rail')) visit(2)
     }
-    const head = s.mode === 'ride' ? 1.902 : s.mode === 'sit' ? 1.057 : heightAt(s.x, s.z) + 1.59
+    const head = s.mode === 'ride' ? 1.902 : s.mode === 'sit' ? 1.236 : heightAt(s.x, s.z) + 1.59
     let crouch = 0
     if (s.petView) {
       const c = s.petView,
@@ -412,12 +456,24 @@ export function walk(screen, life) {
       const u = clamp(Math.min(t / 0.47, (2.53 - t) / 0.54), 0, 1)
       const weight = u * u * (3 - 2 * u)
       crouch = 0.604 * weight
+      c.amount = weight
       s.yaw = c.yaw + weight * c.pan
-      s.pitch = mix(c.pitch, -Math.atan2(1.093 - crouch, Math.max(c.d - 0.094, 0.21)), weight)
+      s.pitch = mix(
+        c.pitch,
+        -Math.atan2(1.093 - crouch, Math.max(c.d - c.lean - 0.094, 0.21)),
+        weight,
+      )
       if (t >= 2.53) s.petView = null
     }
+    s.lean = s.petView ? s.petView.lean * s.petView.amount : s.lean * Math.exp(-dt * 20)
+    if (s.lean < 0.001 || !fits(s.x - sin(s.yaw) * s.lean, s.z - cos(s.yaw) * s.lean)) s.lean = 0
     s.eye = mix(s.eye, head - crouch, 1 - Math.exp(-dt * 19))
     updateShelter(s)
+    const target = s.parasol && !s.shelter ? 1 : 0
+    s.lift =
+      s.quietMotion || s.mode === 'ride'
+        ? target
+        : s.lift + clamp(target - s.lift, -dt * 2.45, dt * 2.1)
   }
   let save = () => {}
   function command(id) {
@@ -634,6 +690,7 @@ export function describe(s, renderer) {
     coordinates: 'm, +x east, -z north, yaw 0 north, positive yaw left in radians',
     player: [s.x, s.eye, s.z].map((x) => +x.toFixed(2)),
     speed: +s.speed.toFixed(2),
+    body: s.body,
     yaw: +(s.yaw % TAU).toFixed(3),
     pitch: +s.pitch.toFixed(3),
     stamps: s.stamps,
@@ -645,7 +702,12 @@ export function describe(s, renderer) {
     locked: s.locked,
     hidden: s.hidden,
     fov: s.fov,
-    tram: { ...s.rail, z: +s.rail.z.toFixed(2), timer: +s.rail.timer.toFixed(1), waiting: s.waiting },
+    tram: {
+      ...s.rail,
+      z: +s.rail.z.toFixed(2),
+      timer: +s.rail.timer.toFixed(1),
+      waiting: s.waiting,
+    },
     near: s.near?.id,
     doorOpen: +(s.door || 0).toFixed(2),
     cat: s.catState,

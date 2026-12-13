@@ -23,6 +23,11 @@ const balls = new Map(),
   cube = new T.BoxGeometry(),
   soft = new RoundedBoxGeometry(1, 1, 1, 1, 0.14)
 const up = V(0, 1, 0)
+export function contactShadow(width, length) {
+  const shade = new T.Mesh(new T.PlaneGeometry(width, length), contact)
+  shade.rotation.x = -Math.PI / 2
+  return shade
+}
 export function puppet() {
   const positions = [],
     normals = [],
@@ -50,7 +55,7 @@ export function puppet() {
     return b
   }
   const root = bone()
-  function stamp(b, geometry, x, y, z, w, h, d, color, rx = 0, ry = 0, rz = 0) {
+  function stamp(b, geometry, x, y, z, w, h, d, color, rx = 0, ry = 0, rz = 0, binding) {
     const start = positions.length / 3,
       attr = geometry.attributes
     if (rx.isQuaternion) q.copy(rx)
@@ -66,8 +71,9 @@ export function puppet() {
       positions.push(p.x, p.y, p.z)
       normals.push(n.x, n.y, n.z)
       colors.push(ink.r, ink.g, ink.b)
-      const influence = b.blend ? b.blend(p) : 0
-      skin.push(b.idInSkin, b.second?.idInSkin || 0, 0, 0)
+      const joint = binding?.(i)
+      const influence = joint ? joint[2] : b.blend ? b.blend(p) : 0
+      skin.push((joint ? joint[0] : b).idInSkin, (joint ? joint[1] : b.second)?.idInSkin || 0, 0, 0)
       weights.push(1 - influence, influence, 0, 0)
     }
     const id = geometry.index
@@ -75,7 +81,8 @@ export function puppet() {
       indices.push(start + (id ? id.getX(j) : j))
   }
   function ell(b, x, y, z, w, h, d, color, rx = 0, ry = 0, rz = 0, seg = 10) {
-    if (!balls.has(seg)) balls.set(seg, new T.SphereGeometry(1, seg, Math.max(5, Math.round(seg * 0.68))))
+    if (!balls.has(seg))
+      balls.set(seg, new T.SphereGeometry(1, seg, Math.max(5, Math.round(seg * 0.68))))
     stamp(b, balls.get(seg), x, y, z, w, h, d, color, rx, ry, rz)
   }
   const box = (b, x, y, z, w, h, d, col, rx, ry, rz, round = false) =>
@@ -101,13 +108,19 @@ export function puppet() {
     g.dispose()
   }
   function curve(b, path, r, col, steps = 10, sides = 5) {
-    const g = new T.TubeGeometry(new T.CatmullRomCurve3(path.map((a) => V(...a))), steps, r, sides, false)
+    const g = new T.TubeGeometry(
+      new T.CatmullRomCurve3(path.map((a) => V(...a))),
+      steps,
+      r,
+      sides,
+      false,
+    )
     stamp(b, g, 0, 0, 0, 1, 1, 1, col)
     g.dispose()
   }
   // Closed rings described from bottom to top. Offsets, pleats and variable
   // hems give clothing, ears, hair and muzzles their own silhouettes.
-  function loft(b, rows, col, sides = 16, sculpt) {
+  function loft(b, rows, col, sides = 16, sculpt, binding) {
     const coords = [],
       id = []
     rows.forEach(([y, w, d, x = 0, z = 0], i) => {
@@ -125,10 +138,10 @@ export function puppet() {
     g.setAttribute('position', new T.Float32BufferAttribute(coords, 3))
     g.setIndex(id)
     g.computeVertexNormals()
-    stamp(b, g, 0, 0, 0, 1, 1, 1, col)
+    stamp(b, g, 0, 0, 0, 1, 1, 1, col, 0, 0, 0, binding && ((i) => binding(Math.floor(i / sides))))
     g.dispose()
   }
-  function done(size = 1, radius = 0.99) {
+  function skinMesh(material = surface) {
     const g = new T.BufferGeometry()
     for (const [key, ar] of [
       ['position', positions],
@@ -139,22 +152,25 @@ export function puppet() {
     g.setAttribute('skinIndex', new T.Uint16BufferAttribute(skin, 4))
     g.setAttribute('skinWeight', new T.Float32BufferAttribute(weights, 4))
     g.setIndex(indices)
-    const mesh = new T.SkinnedMesh(g, surface)
-    mesh.layers.enable(2)
+    const mesh = new T.SkinnedMesh(g, material)
     mesh.add(root)
     mesh.bind(new T.Skeleton(joints))
     mesh.receiveShadow = true
     mesh.boundingSphere = new T.Sphere(V(0, 0.8, 0), 1.55)
+    return mesh
+  }
+  function done(size = 1, radius = 0.99) {
+    const mesh = skinMesh()
+    mesh.layers.enable(2)
     const group = new T.Group()
-    const shade = new T.Mesh(new T.PlaneGeometry(radius, radius * 0.74), contact)
-    shade.rotation.x = -Math.PI / 2
+    const shade = contactShadow(radius, radius * 0.74)
     shade.position.y = 0.028
     group.add(mesh, shade)
     group.scale.setScalar(size)
     scene.add(group)
     return group
   }
-  return { root, bone, ell, line, loft, box, curve, done }
+  return { root, bone, ell, line, loft, box, curve, skinMesh, done }
 }
 export const angle = (x) => Math.atan2(sin(x), cos(x))
 export function blink(t, cycle = 4.52) {

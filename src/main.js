@@ -1,10 +1,10 @@
 import { mobileResolution, pixelRatio } from './display.js'
-import { playerUmbrella } from './umbrella.js'
+import { firstPerson } from './player.js'
 import { rainfall } from './rain.js'
 import { updateShelter } from './shelter.js'
 import { townLife } from './life.js'
 import * as T from 'three'
-import { scene, flush, clamp, sin, effects, lampLocations, mobile } from './kit.js'
+import { scene, flush, clamp, sin, cos, effects, lampLocations, mobile } from './kit.js'
 import { atmosphere, sun, reflect } from './sky.js'
 import { plantCrowns } from './sakura.js'
 import { street } from './street.js'
@@ -51,7 +51,7 @@ function start() {
     flock = gulls()
   const life = townLife()
   const rain = rainfall(camera),
-    umbrella = playerUmbrella()
+    player = firstPerson()
   const lighting = lightingPipeline(renderer, camera, crowns),
     lamplight = bakeLamplight(lampLocations, trees, railX, crowns, rain)
   renderer.info.autoReset = false
@@ -65,7 +65,14 @@ function start() {
   s.low = mobile || !!software
   let redraw = false
   function resizeBuffer() {
-    const ratio = pixelRatio(innerWidth, innerHeight, devicePixelRatio, mobile, s.low, resolution.scale)
+    const ratio = pixelRatio(
+      innerWidth,
+      innerHeight,
+      devicePixelRatio,
+      mobile,
+      s.low,
+      resolution.scale,
+    )
     if (
       renderer.getPixelRatio() !== ratio ||
       screen.width !== Math.floor(innerWidth * ratio) ||
@@ -95,6 +102,8 @@ function start() {
     redraw = false
     const bob = s.quietMotion || s.photo ? 0 : sin(s.bob) * 0.019 * clamp(s.speed * 0.36, 0, 1.25)
     camera.position.set(s.x, s.eye + bob, s.z)
+    camera.position.x -= sin(s.yaw) * s.lean
+    camera.position.z -= cos(s.yaw) * s.lean
     camera.rotation.set(s.pitch, s.yaw, 0, 'YXZ')
     const normalFov = 62 + clamp((0.98 - camera.aspect) * 24, 0, 14)
     if (camera.fov !== (s.photo ? s.fov : normalFov)) {
@@ -108,10 +117,10 @@ function start() {
     s.frame = ++frameNumber
     updateShelter(s)
     atmosphere(s, camera, renderer)
-    umbrella(s)
     life.draw(s)
     s.catState = null
     for (let update of effects) update(s)
+    player(s, camera)
     flakes(s, camera.position)
     flock(s)
     lamplight(s, renderer)

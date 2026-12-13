@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { scene, V, TAU, sin, cos, mix } from './kit.js'
+import { V, TAU, sin, cos, mix } from './kit.js'
 
 // A tensioned panel between each pair of ribs. The seams follow the same
 // parabolic profile as the film, so the scalloped edge stays on the frame.
@@ -35,9 +35,11 @@ for (let i = 0; i < 8; i++) {
   tube(frame, [V(0, 0.61, 0), point(i, 0.44)], 0.0036, 1)
   tube(trim, [point(i, 0.97), point(i, 1.035)], 0.009, 1)
 }
+const bow = mergeGeometries(frame)
 tube(frame, [V(0, -0.041, 0), V(0, 1.06, 0)], 0.0056, 1)
 tube(trim, [V(0, 0.966, 0), V(0, 1.08, 0)], 0.0165, 1)
 tube(trim, [V(0, 0.622, 0), V(0, 0.57, 0)], 0.013, 1)
+const border = mergeGeometries(trim)
 tube(
   trim,
   [V(0, 0.075, 0), V(0, -0.09, 0), V(0, -0.148, 0.024), V(0, -0.156, 0.068), V(0, -0.121, 0.095)],
@@ -52,6 +54,7 @@ g.setAttribute('position', new T.Float32BufferAttribute(points, 3))
 g.setIndex(indices)
 g.computeVertexNormals()
 const silver = new T.MeshLambertMaterial({ color: '#627583', emissive: '#24283a' })
+const playerSilver = silver.clone()
 const weather = { rain: { value: 0 }, time: { value: 0 }, darkness: { value: 0 } }
 function canopy(color, player) {
   const group = new T.Group()
@@ -104,31 +107,60 @@ function canopy(color, player) {
   })
   const sheet = new T.Mesh(g, film)
   sheet.renderOrder = player ? 14 : 3
-  const edge = new T.MeshLambertMaterial({ color, emissive: new T.Color(color).multiplyScalar(0.32) })
-  group.add(new T.Mesh(ribs, silver), new T.Mesh(edging, edge), sheet)
+  const edge = new T.MeshLambertMaterial({
+    color,
+    emissive: new T.Color(color).multiplyScalar(0.32),
+  })
+  group.add(
+    new T.Mesh(player ? bow : ribs, player ? playerSilver : silver),
+    new T.Mesh(player ? border : edging, edge),
+    sheet,
+  )
   if (player) group.traverse((o) => o.layers.set(3))
   group.visible = false
   return group
 }
-export function playerUmbrella() {
-  const group = canopy('#badfeb', true)
-  scene.add(group)
-  return (s) => {
+export function playerUmbrella(palm) {
+  const canopyMesh = canopy('#badfeb', true)
+  const handle = new T.Group()
+  const plastic = new T.MeshLambertMaterial({ color: '#bde3e7', emissive: '#384556' })
+  const ferrule = new T.MeshLambertMaterial({ color: '#eab675', emissive: '#482913' })
+  const handlePath = [
+    V(0, 0.077, 0),
+    V(0, -0.081, 0),
+    V(0, -0.128, -0.014),
+    V(0, -0.139, -0.056),
+    V(0, -0.121, -0.082),
+    V(0, -0.099, -0.085),
+  ]
+  const hook = new T.TubeGeometry(new T.CatmullRomCurve3(handlePath), 48, 0.0168, 18)
+  handle.add(new T.Mesh(hook, plastic))
+  const end = new T.Mesh(new T.SphereGeometry(0.0168, 16, 10), plastic)
+  end.position.copy(handlePath.at(-1))
+  handle.add(end)
+  for (const y of [0.066, -0.078]) {
+    const ring = new T.Mesh(new T.CylinderGeometry(0.0176, 0.0176, 0.009, 24), ferrule)
+    ring.position.y = y
+    handle.add(ring)
+  }
+  const shaft = new T.Mesh(new T.CylinderGeometry(0.0052, 0.0063, 1, 14), playerSilver)
+  handle.add(shaft, canopyMesh)
+  handle.traverse((o) => o.layers.set(3))
+  palm.add(handle)
+  return (s, lift) => {
     weather.rain.value = s.rain
     weather.time.value = s.t
     weather.darkness.value = s.night
-    group.visible = s.shade
-    if (!s.shade) return
-    const bob = s.quietMotion ? 0 : sin(s.bob) * Math.min(0.016, s.speed * 0.004)
-    const x = 0.352 + bob * 0.46,
-      z = -0.347
-    group.position.set(
-      s.x + cos(s.yaw) * x + sin(s.yaw) * z,
-      s.eye - 0.294 + bob,
-      s.z + cos(s.yaw) * z - sin(s.yaw) * x,
-    )
-    group.rotation.set(0.162 + s.wind * 0.074, s.yaw, 0.243 + bob * 0.34, 'YXZ')
-    group.scale.set(1.125, 1, 1.125)
+    handle.visible = lift > 0.035
+    if (!handle.visible) return
+    handle.scale.setScalar(T.MathUtils.smoothstep(lift, 0.035, 0.27))
+    const open = T.MathUtils.smoothstep(lift, 0.64, 1)
+    const extension = 0.32 + 0.56 * T.MathUtils.smoothstep(lift, 0.47, 0.85)
+    shaft.position.y = 0.074 + extension / 2
+    shaft.scale.y = extension
+    canopyMesh.visible = true
+    canopyMesh.position.y = extension - 1
+    canopyMesh.scale.set(0.05 + 1.08 * open, 1, 0.05 + 1.08 * open)
   }
 }
 export function residentUmbrella(body, hand, color) {

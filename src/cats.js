@@ -1,4 +1,4 @@
-import { sin, cos, clamp, action, collider, effects } from './kit.js'
+import { V, sin, cos, clamp, action, collider, effects } from './kit.js'
 import { puppet, angle, blink } from './puppet.js'
 
 const paths = []
@@ -72,7 +72,20 @@ export function cat(x, z, yaw, col) {
     )
     ell(leg, 0, -0.253, 0.11, 0.058, 0.041, 0.071, cream)
     for (let j = -1; j <= 1; j++)
-      ell(leg, j * 0.027, -0.26, 0.154 - 0.006 * Math.abs(j), 0.022, 0.026, 0.027, cream, 0, 0, 0, 8)
+      ell(
+        leg,
+        j * 0.027,
+        -0.26,
+        0.154 - 0.006 * Math.abs(j),
+        0.022,
+        0.026,
+        0.027,
+        cream,
+        0,
+        0,
+        0,
+        8,
+      )
     for (let i = 0; i < 2; i++)
       ell(leg, 0, -0.14 + i * 0.044, 0.079 - i * 0.018, 0.044, 0.012, 0.05, stripe, 0.39)
     const ear = bone(head, s * 0.113, 0.096, -0.002)
@@ -222,7 +235,8 @@ export function cat(x, z, yaw, col) {
     z = path.z
     const stride = path.moving ? sin(s.t * 21) : 0
     body.position.z = z
-    body.position.y = (dark ? 0.112 * clamp((-z - 20.76) / 0.27, 0, 1) : 0) + Math.abs(stride) * 0.065
+    body.position.y =
+      (dark ? 0.112 * clamp((-z - 20.76) / 0.27, 0, 1) : 0) + Math.abs(stride) * 0.065
     body.scale.y = 1 + Math.abs(stride) * 0.053
     paws[0].rotation.x = stride * 0.37
     const d = Math.hypot(x - s.x, z - s.z),
@@ -245,8 +259,10 @@ export function cat(x, z, yaw, col) {
           : d < 4.2
             ? Math.atan2(s.x - x, s.z - z)
             : yaw + 0.21 * sin(t * 0.93 + x)
-    body.rotation.y += angle(glance - body.rotation.y) * (1 - Math.exp(-dt * (path.moving ? 14 : 4.2)))
-    head.rotation.y = clamp(angle(glance - body.rotation.y), -0.57, 0.57) + joy * 0.27 * sin(pet * 5.1)
+    body.rotation.y +=
+      angle(glance - body.rotation.y) * (1 - Math.exp(-dt * (path.moving ? 14 : 4.2)))
+    head.rotation.y =
+      clamp(angle(glance - body.rotation.y), -0.57, 0.57) + joy * 0.27 * sin(pet * 5.1)
     head.rotation.z = 0.056 * sin(1.74 * t + x) + 0.3 * joy * sin(pet * 5)
     head.rotation.x =
       -clamp(Math.atan2(s.eye - 0.47, d) * Math.max(0, 1 - d / 4.2), 0, 0.84) -
@@ -254,12 +270,21 @@ export function cat(x, z, yaw, col) {
       (neighbor ? 0.28 : 0) +
       0.063 * sin(t * 1.55 + x)
     head.position.y = 0.329 + 0.036 * joy
+    if (s.petView?.cat === path.action) {
+      // The contact point follows the forehead as the cat leans into the hand.
+      const target = (s.petView.contact ??= V())
+      const stroke = 0.76 + 0.23 * sin(pet * 6.4)
+      head.localToWorld(
+        target.set(0.022 * sin(pet * 4.2), 0.178 * cos(stroke), 0.183 * sin(stroke)),
+      )
+    }
     torso.scale.y = 1 + 0.021 * sin(t * 3.2 + x)
     face.scale.y = Math.max(0.065, blink(t + Math.abs(z), 3.91) * (1 - Math.min(1, joy * 1.64)))
     ears.forEach(
       (b, i) =>
         (b.rotation.z =
-          (i ? 1 : -1) * (0.054 + joy * 0.38 + 0.31 * Math.pow(Math.max(0, cos(t * 2.51 + i + x)), 22))),
+          (i ? 1 : -1) *
+          (0.054 + joy * 0.38 + 0.31 * Math.pow(Math.max(0, cos(t * 2.51 + i + x)), 22))),
     )
     paws[1].rotation.x = -1.54 * joy - stride * 0.37
     paws[1].rotation.z = 0.39 * joy
