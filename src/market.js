@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { total, count } from './journey.js'
 import {
   at,
   box,
@@ -7,6 +8,7 @@ import {
   plane,
   triangle,
   rod,
+  ring,
   pi,
   TAU,
   sin,
@@ -19,6 +21,7 @@ import {
   detail,
   glowMat,
   decal,
+  effects,
 } from './kit.js'
 
 // All packages and shelf cards share an atlas so hundreds of products can
@@ -174,7 +177,7 @@ glass.userData.nocast = true
 const sign = (x, y, z, w, h, txt, bg = jade, fg = paper) =>
   plane(x, y, z, w, h, label(txt, bg, fg, w / h, { size: 0.67, light: 0.42, night: 0.59 }))
 const display = (x, y, z, w, h, d, col = paper) => box(x, y, z, w, h, d, col, fixture)
-function drink(x, y, z, i, bottle) {
+function drink(x, y, z, i, bottle, opened = false) {
   const r = 0.049 + (i % 3) * 0.003,
     h = bottle ? 0.237 : 0.204
   const fluid = ['#a54329', '#bee5eb', '#9caa46', '#fca832', '#7d4731', '#fe9fbc', '#a4dbdd', '#aaca76'][
@@ -188,7 +191,7 @@ function drink(x, y, z, i, bottle) {
     r + 0.003,
     h * 0.84,
     goods,
-    (bottle ? 8 : 0) + i,
+    (bottle && i !== 2 ? 8 : 0) + i,
     8,
     8,
     0,
@@ -199,8 +202,18 @@ function drink(x, y, z, i, bottle) {
   )
   if (bottle) {
     tube(x, y + h + 0.02, z, r, 0.043, fluid, 0.023, 10, foods)
-    tube(x, y + h + 0.056, z, 0.025, 0.031, i % 3 === 0 ? inks[i] : paper, 0.025, 10, fixture)
-  } else tube(x, y + h + 0.003, z, r + 0.001, 0.009, steel, r + 0.001, 10, fixture)
+    if (opened) {
+      tube(x, y + h + 0.052, z, 0.021, 0.023, fluid, 0.021, 16, foods)
+      tube(x, y + h + 0.064, z, 0.018, 0.003, i === 5 ? '#bd5363' : '#5b671f', 0.018, 16, foods)
+      ring(x, y + h + 0.064, z, 0.021, 0.0034, '#fffbeb', fixture, pi / 2)
+    } else tube(x, y + h + 0.056, z, 0.025, 0.031, i % 3 === 0 ? inks[i] : paper, 0.025, 10, fixture)
+  } else {
+    tube(x, y + h + 0.003, z, r + 0.001, 0.009, steel, r + 0.001, 10, fixture)
+    if (opened) {
+      oval(x, y + h + 0.008, z + 0.027, 0.015, 0.0015, 0.011, black, fixture)
+      ring(x, y + h + 0.011, z - 0.009, 0.012, 0.004, paper, fixture, pi / 2)
+    }
+  }
 }
 function rice(x, y, z, i) {
   const nori = i === 5 ? '#eba8a5' : '#202832',
@@ -258,8 +271,21 @@ function trim(y, z, w, n, seed) {
 function milk(x, y, z, k) {
   display(x, y + 0.106, z, 0.112, 0.212, 0.114)
   card(x, y + 0.106, z + 0.059, 0.112, 0.211, 56 + k)
-  for (const s of [-1, 1]) box(x, y + 0.236, z + s * 0.029, 0.113, 0.012, 0.078, paper, fixture, 0.69 * s)
+  for (const s of [-1, 1])
+    box(x, y + 0.236, z + s * 0.029, 0.113, 0.012, 0.078, paper, fixture, 0.69 * s)
   display(x, y + 0.27, z, 0.113, 0.023, 0.011, inks[k])
+}
+
+// The held models use the exact same packaging atlas and shapes as the shelves.
+export function packageModel({ type, variant }, opened = false) {
+  if (type === 'drink') drink(0, 0, 0, variant, variant !== 1, opened)
+  else {
+    ;({ rice, meal, milk, chips })[type](0, 0, 0, variant)
+    if (opened && type === 'milk') {
+      rod([0, 0.211, 0.046], [0, 0.304, 0.046], 0.006, paper)
+      rod([0, 0.304, 0.046], [0, 0.318, 0.091], 0.006, paper)
+    }
+  }
 }
 function cabinet(x, mode) {
   // The open chilled-food bays sit between glass-fronted beverage cases.
@@ -499,6 +525,26 @@ function checkout() {
       0,
       0.14,
     )
+    const screen = painted('pos').map
+    let last = ''
+    effects.push((s) => {
+      const paid = s.t - s.paidAt < 5 && s.pocket.receipt && !count(s.cart)
+      const cart = paid ? s.pocket.receipt.cart : s.cart
+      const amount = total(cart)
+      const msg = paid
+        ? 'お支払い済み'
+        : amount
+          ? 'お買い上げ　' + count(cart) + ' 点'
+          : 'いらっしゃいませ'
+      if (last === msg + amount) return
+      last = msg + amount
+      const c = screen.image.getContext('2d')
+      c.fillStyle = '#e1f6ed'
+      c.fillRect(0, 63, 528, 262)
+      lettering(c, msg, 264, 145, 48, black)
+      lettering(c, '合 計       ¥ ' + amount, 263, 261, 51, jade)
+      screen.needsUpdate = true
+    })
     display(-0.494, 1.254, -0.168, 0.374, 0.223, 0.018, '#525d65')
     box(-0.004, 1.145, 0.253, 0.149, 0.185, 0.111, black, fixture, -0.42)
     box(-0.004, 1.156, 0.311, 0.122, 0.142, 0.018, '#84cec9', lit, -0.42)

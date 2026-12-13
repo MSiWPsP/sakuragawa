@@ -1235,3 +1235,568 @@ body.playing #finger {
     width: 39px;
   }
 }
+
+/* Boarding, shopping and the pocket travel journal */
+body[data-outing] :is(#sideActions, #stick, #hud, #notice:not(:empty)) {
+  display: none;
+}
+#sideActions {
+  position: fixed;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  left: 50%;
+  bottom: 18%;
+  transform: translateX(-50%);
+  width: max-content;
+}
+#sideActions #action {
+  position: static;
+  transform: none;
+}
+#secondary:not(:empty),
+#pocket:not([hidden]),
+#trip:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 11px 18px;
+  border: 1px solid #fffa;
+  border-radius: 32px;
+  background: #fff7eaf2;
+  color: #354358;
+  font-weight: 650;
+  box-shadow: 0 4px 16px #16284121;
+}
+#secondary:empty,
+.photo #sideActions,
+.clear #sideActions {
+  display: none;
+}
+#secondary kbd {
+  background: #26695e;
+  color: #fff;
+}
+#pocket:not([hidden]),
+#trip:not([hidden]) {
+  position: absolute;
+  left: var(--edge);
+  top: 96px;
+  padding: 8px 14px;
+  backdrop-filter: blur(10px);
+  font-size: 13px;
+  color: white;
+  background: #193142a8;
+}
+#pocket kbd {
+  height: 20px;
+  min-width: 20px;
+  font-size: 11px;
+}
+#pocket svg {
+  width: 18px;
+}
+#trip:not([hidden]) {
+  top: 50%;
+  left: var(--edge);
+  transform: translateY(-50%);
+  border-radius: 14px;
+  overflow: hidden;
+  gap: 12px;
+  padding: 14px 18px;
+}
+#trip small {
+  display: block;
+  font: 600 10px/1.5 system-ui;
+  color: #ffcdd1;
+  letter-spacing: 0.06em;
+}
+#trip b {
+  font-size: 14px;
+}
+#trip:after {
+  content: '';
+  position: absolute;
+  height: 3px;
+  bottom: 0;
+  left: 0;
+  width: var(--done);
+  background: #ffb6be;
+}
+#overlay.paperPanel {
+  background: linear-gradient(90deg, #16223581, transparent);
+  backdrop-filter: none;
+  padding: var(--edge);
+  justify-content: flex-start;
+}
+#outing {
+  --accent: #177465;
+  position: relative;
+  width: 445px;
+  padding: 0;
+  background: #fffcf5;
+  box-shadow: 0 18px 65px #101a366b;
+  scrollbar-width: thin;
+  color: #293a46;
+}
+#outing[data-page='pass'] {
+  --accent: #b44051;
+}
+#outing .pad {
+  padding: 25px;
+}
+#outing .haru {
+  background: #087367;
+  color: #f8f8ea;
+  font: bold 11px/50px Arial;
+  letter-spacing: 0.09em;
+  padding-left: 23px;
+  border-bottom: 5px solid #f2a44d;
+}
+#outing .haru b {
+  font-size: 19px;
+  letter-spacing: 0.02em;
+  margin-right: 8px;
+}
+#outing .close {
+  position: absolute;
+  z-index: 1;
+  right: 14px;
+  top: 10px;
+  background: #fffcf2ee;
+  color: #415157;
+  width: 33px;
+  height: 33px;
+}
+#outing p,
+#outing footer {
+  margin: 6px 0 12px;
+  color: #71787c;
+  font-size: 13px;
+}
+#outing footer {
+  font-size: 12px;
+  text-align: center;
+  margin: 9px 0 0;
+}
+#outing h1 {
+  font-size: 26px;
+  color: #193846;
+  letter-spacing: 0.055em;
+}
+#outing small {
+  color: var(--accent);
+  line-height: 2;
+}
+#outing button:disabled {
+  cursor: default;
+}
+#outing button:not(:disabled):hover {
+  filter: brightness(0.92);
+}
+#outing .go {
+  background: var(--accent);
+  color: white;
+  display: block;
+  width: 100%;
+  padding: 14px 10px;
+  border-radius: 13px;
+  font-weight: 680;
+  font-size: 15px;
+  letter-spacing: 0.05em;
+}
+#outing .go:disabled {
+  background: #b5bcb5;
+}
+.goods {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+.goods > div {
+  background: #f5f0e6;
+  border-radius: 12px;
+  display: grid;
+  grid-template-columns: 52px auto;
+  align-items: center;
+  padding: 9px 8px;
+  gap: 3px;
+}
+.goods em {
+  font: 600 14px/1.6 Arial;
+  display: block;
+  color: #986044;
+}
+.pack {
+  width: 48px;
+  filter: drop-shadow(1px 3px 2px #432b1517);
+}
+.quantity {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  justify-self: end;
+}
+.goods .quantity {
+  grid-column: 2;
+}
+.quantity button,
+.bagLine button,
+.ic button {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: white;
+  color: var(--accent);
+  font-size: 18px;
+  display: grid;
+  place-items: center;
+}
+.quantity button:last-child,
+.bagLine button:last-child {
+  background: var(--accent);
+  color: white;
+}
+.quantity button:disabled {
+  opacity: 0.4;
+}
+.bill,
+.bagLine,
+.ic {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 15px 0;
+}
+.bill b {
+  font-size: 17px;
+}
+.bill button,
+.ticket button,
+.textBtn {
+  color: var(--accent);
+  font-weight: 650;
+}
+.textBtn {
+  display: block;
+  padding: 14px 0 1px;
+  width: 100%;
+}
+.paperSlip {
+  margin: 3px 0 17px;
+  padding: 20px 18px 26px;
+  background:
+    linear-gradient(-45deg, #fff 6px, transparent 0) left bottom/12px 12px repeat-x,
+    linear-gradient(45deg, #fff 6px, transparent 0) left bottom/12px 12px repeat-x,
+    linear-gradient(#fff, #fff) top/100% calc(100% - 6px) no-repeat;
+  filter: drop-shadow(0 5px 9px #47261f14);
+}
+.paperSlip h1,
+.paperSlip p {
+  text-align: center;
+}
+.paperSlip .bill {
+  border-top: 1px dashed #c7c3b9;
+  padding: 10px 0;
+  font-size: 14px;
+}
+.paperSlip .bill b {
+  font: 600 15px monospace;
+}
+.paperSlip .bill.row {
+  border: 0;
+}
+.paperSlip .due b {
+  font-size: 23px;
+}
+.paperSlip .quantity {
+  margin-left: auto;
+}
+.paperSlip .quantity button {
+  border: 1px solid #e1e4de;
+}
+.code {
+  height: 30px;
+  margin: 12px auto 5px;
+  width: 70%;
+  background: repeating-linear-gradient(
+    90deg,
+    #30434a 0 2px,
+    transparent 2px 3px,
+    #30434a 3px 7px,
+    transparent 7px 11px,
+    #30434a 11px 12px,
+    transparent 12px 14px
+  );
+}
+.lineArt {
+  width: 100%;
+}
+#outing .route {
+  display: flex;
+  position: relative;
+  justify-content: space-between;
+  margin: 16px 0 20px;
+}
+.route:before {
+  content: '';
+  position: absolute;
+  left: 16%;
+  right: 16%;
+  top: 22px;
+  height: 4px;
+  background: #d9c9b6;
+}
+.route button {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  width: 33%;
+}
+.route i {
+  font: bold 14px/38px Arial;
+  width: 44px;
+  border-radius: 50%;
+  color: #91605e;
+  border: 3px solid #dfd4c5;
+  background: #fffcf5;
+}
+.route b {
+  font-size: 16px;
+}
+.route span {
+  font-size: 12px;
+  color: #868082;
+}
+.route .origin i {
+  border-color: #41596b;
+  background: #41596b;
+  color: white;
+}
+.route .dest i {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 0 0 0 4px #f9dbe0;
+}
+.route .dest span,
+.route .dest b {
+  color: var(--accent);
+}
+.ticket {
+  padding: 15px 20px;
+  background: repeating-linear-gradient(135deg, #f4e7d100 0 6px, #edd5ba40 6px 7px), #f7ebd8;
+  position: relative;
+  border-radius: 10px;
+  margin: 14px 0 20px;
+}
+.ticket:before,
+.ticket:after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  background: #fffcf5;
+  top: 46%;
+  left: -8px;
+  width: 16px;
+  height: 16px;
+}
+.ticket:after {
+  left: auto;
+  right: -8px;
+}
+.ticket h2 {
+  font: 700 21px var(--serif);
+  margin: 6px 0;
+}
+.ticket span {
+  font-size: 12px;
+}
+.rubber {
+  position: absolute;
+  right: 23px;
+  top: 18px;
+  text-align: center;
+  border: 2px double #c65454;
+  color: #c65454;
+  border-radius: 50%;
+  font: 900 13px/1.25 var(--serif);
+  transform: rotate(-14deg);
+  width: 65px;
+  height: 65px;
+  display: grid;
+  place-items: center;
+  box-shadow:
+    inset 0 0 0 3px #f7ebd8,
+    inset 0 0 0 4px #c6545499;
+}
+.ic {
+  margin: 15px 0 0;
+  background: linear-gradient(120deg, #166b67, #478b86);
+  padding: 17px;
+  color: #fffbef;
+  border-radius: 13px;
+}
+.ic strong {
+  font-size: 21px;
+}
+.ic button,
+.bagLine button {
+  font-size: 13px;
+  width: auto;
+  border-radius: 20px;
+  padding: 0 11px;
+}
+.bagLine {
+  border-top: 1px solid #dedccf;
+  padding: 6px 0;
+  gap: 7px;
+}
+.bagLine b {
+  flex: 1;
+  font-size: 13px;
+}
+.bagLine button {
+  background: #e6eee8;
+}
+.punches {
+  border-top: 1px dashed #cbb6a1;
+  margin-top: 13px;
+  padding-top: 11px;
+  display: flex;
+  gap: 9px;
+}
+.punches span {
+  border: 1px dashed #c8b69b;
+  color: #9c8e75;
+  padding: 3px 8px;
+  border-radius: 5px;
+}
+.punches .punched {
+  border: 1px solid #c65454;
+  color: #c65454;
+  transform: rotate(-4deg);
+}
+@media (max-width: 620px), (pointer: coarse) {
+  #sideActions {
+    bottom: 29%;
+    max-width: 97vw;
+  }
+  body[data-ticket] #sideActions {
+    bottom: 42%;
+  }
+  body[data-ticket] #notice {
+    bottom: 55%;
+  }
+  #sideActions #action,
+  #secondary:not(:empty) {
+    font-size: 13px;
+    padding: 11px 12px;
+    white-space: nowrap;
+  }
+  #secondary kbd,
+  #pocket kbd {
+    display: none;
+  }
+  #pocket:not([hidden]) {
+    top: 66px;
+    left: var(--edge);
+    padding: 6px 10px;
+  }
+  #trip:not([hidden]) {
+    top: 112px;
+    transform: none;
+    padding: 8px 11px;
+  }
+  #trip b {
+    font-size: 12px;
+  }
+  #overlay.paperPanel {
+    align-items: flex-end;
+    justify-content: center;
+    padding: 10px;
+  }
+  #outing .pad {
+    padding: 16px 14px;
+  }
+  #outing h1 {
+    font-size: 23px;
+  }
+  .goods {
+    gap: 5px;
+  }
+  .goods > div {
+    grid-template-columns: 36px auto;
+    font-size: 13px;
+    padding: 6px;
+  }
+  .goods .pack,
+  .bagLine .pack {
+    width: 36px;
+  }
+  .quantity button {
+    width: 33px;
+    height: 33px;
+  }
+  .goods em {
+    font-size: 12px;
+  }
+  .ic {
+    font-size: 12px;
+    padding: 10px;
+    gap: 4px;
+  }
+  .ic button,
+  .bagLine button {
+    font-size: 12px;
+    padding: 0 8px;
+  }
+  .ticket {
+    padding: 12px;
+  }
+  .ticket h2 {
+    font-size: 17px;
+  }
+  .rubber {
+    width: 53px;
+    height: 53px;
+    font-size: 11px;
+    right: 11px;
+  }
+  .quantity {
+    gap: 3px;
+  }
+  .paperSlip {
+    padding: 18px 10px;
+  }
+  .paperSlip .bill {
+    gap: 3px;
+  }
+}
+@media (max-height: 500px) {
+  #outing {
+    max-height: 93dvh;
+  }
+  #outing .lineArt {
+    height: 68px;
+    object-fit: cover;
+  }
+  #sideActions {
+    bottom: 19%;
+  }
+  #trip:not([hidden]) {
+    top: 68px;
+    left: 146px;
+  }
+  #pocket:not([hidden]) {
+    top: 68px;
+  }
+  .goods {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+body[data-tasting] #notice {
+  bottom: 59%;
+}

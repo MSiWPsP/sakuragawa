@@ -183,7 +183,7 @@ export function store() {
     interior()
     frontPosters()
     entrance()
-    action(0, -2.85, 2.16, 'snack', '尝一口樱花饭团')
+    action(0, -2.85, 2.16, 'snack', '拿取樱花饭团')
     // Continuous stripe around the glass corner.
     function facade(w, doors) {
       box(0, 3.594, 0, w, 0.954, 0.368, ivory, lit)

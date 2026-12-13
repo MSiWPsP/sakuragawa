@@ -494,6 +494,26 @@ export function resident(o) {
       (f.activity === '挑选商品' ? 0.27 : 0)
     h.rotation.z = 0.038 * sin(0.97 * t) + wave * 0.068
     eyes.scale.y = blink(t, 3.96)
+    if (o.passenger) {
+      hips.position.y = 0
+      const sway = s.quietMotion || !s.rail.travel ? 0 : 0.034 * sin(s.t * 3.41 + o.offset * 0.05)
+      chest.rotation.z = sway
+      chest.rotation.x += 0.062
+      h.rotation.z -= sway * 0.6
+      for (const { thigh, shin, foot, s: side } of legs) {
+        thigh.rotation.x = -1.467
+        thigh.rotation.z = side * 0.025
+        shin.rotation.x = 1.46 + side * 0.12
+        foot.rotation.x = -thigh.rotation.x - shin.rotation.x
+      }
+      for (const { arm, elbow, s: side } of arms) {
+        arm.rotation.x = -0.15
+        arm.rotation.z = side * 0.091
+        elbow.rotation.x = -1.37
+        elbow.rotation.z = -side * 0.39
+      }
+      return
+    }
     for (const { thigh, shin, foot, s: side } of legs) {
       const a = step + (side === 1 ? 0 : pi),
         rise = Math.max(0, -sin(a))

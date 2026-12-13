@@ -65,14 +65,7 @@ function start() {
   s.low = mobile || !!software
   let redraw = false
   function resizeBuffer() {
-    const ratio = pixelRatio(
-      innerWidth,
-      innerHeight,
-      devicePixelRatio,
-      mobile,
-      s.low,
-      resolution.scale,
-    )
+    const ratio = pixelRatio(innerWidth, innerHeight, devicePixelRatio, mobile, s.low, resolution.scale)
     if (
       renderer.getPixelRatio() !== ratio ||
       screen.width !== Math.floor(innerWidth * ratio) ||
@@ -105,6 +98,11 @@ function start() {
     camera.position.x -= sin(s.yaw) * s.lean
     camera.position.z -= cos(s.yaw) * s.lean
     camera.rotation.set(s.pitch, s.yaw, 0, 'YXZ')
+    if (s.mode === 'ride' && s.rail.travel && !s.quietMotion && !s.photo) {
+      const sway = sin((Math.PI * s.rail.timer) / s.rail.duration)
+      camera.rotation.z = 0.005 * sway * sin(s.t * 3.41)
+      camera.position.y += 0.006 * sway * sin(s.t * 8.3)
+    }
     const normalFov = 62 + clamp((0.98 - camera.aspect) * 24, 0, 14)
     if (camera.fov !== (s.photo ? s.fov : normalFov)) {
       camera.fov = s.photo ? s.fov : normalFov

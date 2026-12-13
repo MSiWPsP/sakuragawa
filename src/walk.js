@@ -5,6 +5,22 @@ import { obstacles, interactions, TAU, sin, cos, clamp, mix } from './kit.js'
 import { stops, railX } from './rail.js'
 import { heightAt, bridges } from './places.js'
 import { audio } from './sound.js'
+import {
+  stations as destinations,
+  blank,
+  pocket,
+  shopping,
+  count,
+  total,
+  shelf,
+  clearCart,
+  recordRide,
+  platform,
+  handItem,
+  savePocket,
+  goods,
+  atTill,
+} from './journey.js'
 
 export const sights = [
   {
@@ -23,7 +39,7 @@ export const sights = [
     yaw: 0.078,
     pitch: 0.056,
     icon: 'store',
-    tip: '走进店里尝尝饭团',
+    tip: '挑选饭团，找葵结账',
   },
   {
     name: '樱川电车站',
@@ -32,7 +48,7 @@ export const sights = [
     yaw: 0.429,
     pitch: 0.079,
     icon: 'train',
-    tip: '在站台等下一班车',
+    tip: '选站乘车，收集车票',
   },
   {
     name: '花见桥',
@@ -62,7 +78,6 @@ export const sights = [
     tip: '找一张长椅看海',
   },
 ]
-const destinations = ['海岸通', '樱川町', '花见坂']
 const duration = (i, j) => Math.abs(stops[i] - stops[j]) / 4.29 + 1.51
 export function remaining(s) {
   const r = s.rail
@@ -88,7 +103,7 @@ export function walk(screen, life) {
   try {
     stamps = Number(localStorage.getItem('sakuragawa.journey')) || 1
   } catch {}
-  const rail = { z: -2, i: 1, dir: 1, timer: 12.5, travel: false, duration: 0 }
+  const rail = { z: -2, i: 1, dir: 1, timer: 12.5, travel: false, duration: 0, doors: 1 }
   const s = {
     ...sights[0],
     t: 0,
@@ -98,6 +113,12 @@ export function walk(screen, life) {
     stamps,
     zone: 0,
     rail,
+    pocket: pocket(),
+    cart: blank(),
+    item: null,
+    trip: null,
+    seat: 0,
+    aisle: 0,
     life,
     ...climate(),
     target: 0,
@@ -148,10 +169,18 @@ export function walk(screen, life) {
     s.hidden = false
     s.panel = s.panel === id ? '' : id
   }
+  const shop = shopping(s, panel, note)
+  function clearTrip() {
+    s.seat = s.aisle = 0
+    s.trip = null
+    s.waiting = -1
+  }
   function warp(i) {
     const to = sights[i]
     if (!to) return
     panel()
+    clearTrip()
+    const returned = clearCart(s)
     s.petView = null
     s.lean = 0
     s.mode = 'walk'
@@ -171,9 +200,10 @@ export function walk(screen, life) {
     s.fortune = null
     s.fortuneTime = -20
     if (i === 0) {
-      Object.assign(rail, { z: -2, i: 1, dir: 1, timer: 17, travel: false })
+      Object.assign(rail, { z: -2, i: 1, dir: 1, timer: 17, travel: false, doors: 1 })
     }
     visit(i)
+    if (returned) note('未结账的商品已放回货架')
   }
   function visit(i) {
     if (s.stamps & (1 << i)) return
@@ -182,10 +212,7 @@ export function walk(screen, life) {
       localStorage.setItem('sakuragawa.journey', s.stamps)
     } catch {}
     audio.cue('stamp')
-    note(
-      s.stamps === 63 ? '六枚纪念章已集齐 · 谢谢你来樱川町' : '收集纪念章 · ' + sights[i].name,
-      2.95,
-    )
+    note(s.stamps === 63 ? '六枚纪念章已集齐 · 谢谢你来樱川町' : '收集纪念章 · ' + sights[i].name, 2.95)
   }
   function setTime() {
     setMinute(s, [1070, 1215, 930][s.target])
@@ -207,14 +234,19 @@ export function walk(screen, life) {
       note('当前窗口不支持全屏')
     }
   }
-  function leave() {
+  function leave(arrived = false) {
+    if (s.waiting >= 0) note('已取消候车')
     if (s.mode === 'ride') {
       s.x = 9.113
       s.z = stops[rail.i] + 2.81
       s.yaw = 0.44
       s.pitch = 0.057
       s.eye = 1.703
-      note('到站了 · ' + destinations[rail.i])
+      if (arrived) {
+        recordRide(s)
+        audio.cue('arrive')
+        note('到站了 · ' + destinations[rail.i] + '　纪念车票已收好')
+      } else note('已返回 ' + destinations[rail.i] + ' 站台')
     }
     if (s.sea) {
       ;[s.x, s.z] = s.sea
@@ -222,25 +254,65 @@ export function walk(screen, life) {
     }
     stop()
     s.mode = 'walk'
-    s.waiting = -1
+    clearTrip()
   }
   function board() {
     s.waiting = -1
     s.mode = 'ride'
+    if (s.trip) rail.dir = Math.sign(s.trip.to - rail.i)
+    else s.trip = { from: rail.i, to: rail.i + rail.dir, scenic: false }
+    s.trip.minute = Math.floor(s.minute)
+    s.trip.boarded = s.t
+    s.seat = s.aisle = 0
     s.yaw = 1.791
     s.pitch = 0.017
-    rail.timer = Math.min(rail.timer, 1.35)
+    rail.timer = s.trip.scenic ? 3.2 : Math.min(rail.timer, 1.35)
     s.x = railX
     s.z = rail.z
     s.eye = 1.906
     stop()
+    s.near = null
     note('下一站 · ' + destinations[rail.i + rail.dir], 2.657)
     audio.cue('rail')
   }
+  function requestTrain(from, to) {
+    s.started = true
+    if (to !== undefined) s.trip = { from, to, scenic: true }
+    if (rail.i === from && !rail.travel) board()
+    else {
+      s.waiting = from
+      if (!rail.travel) {
+        rail.dir = Math.sign(from - rail.i)
+        rail.timer = Math.min(rail.timer, 0.48)
+      }
+      note('已候车 · 到站后自动上车')
+    }
+  }
+  function secondary() {
+    if (s.photo || s.panel) return
+    if (s.mode === 'ride') {
+      s.seat = s.seat ? 0 : sin(s.yaw) >= 0 ? 1 : -1
+      if (s.seat) {
+        s.yaw = (s.seat * Math.PI) / 2
+        s.pitch = 0.045
+        s.aisle = clamp(s.aisle, -0.87, 0.87)
+      }
+      audio.cue('pick')
+    } else if (platform(s) >= 0 && s.waiting < 0) {
+      const from = platform(s)
+      s.destination = from === 1 ? 0 : 1
+      panel('pass')
+    } else if (s.inside) panel('shop')
+  }
   function interact() {
     if (s.photo) return
+    if (s.mode === 'ride' && s.trip.scenic && rail.travel) {
+      s.trip.to = rail.i + rail.dir
+      note('将在 ' + destinations[s.trip.to] + ' 下车')
+      return
+    }
     if (s.mode !== 'walk' || s.waiting !== -1) {
-      leave()
+      leave(s.mode === 'ride' && !rail.travel && s.trip.from !== rail.i)
       return
     }
     const a = s.near
@@ -249,15 +321,15 @@ export function walk(screen, life) {
     s.started = true
     if (a.id.startsWith('rail')) {
       const i = Number(a.id.slice(-1))
-      if (rail.i === i && !rail.travel) board()
-      else {
-        s.waiting = i
-        if (!rail.travel) {
-          rail.dir = Math.sign(i - rail.i)
-          rail.timer = Math.min(rail.timer, 0.48)
-        }
-        note('已候车 · 到站后自动上车')
-      }
+      requestTrain(i)
+      return
+    }
+    if (a.id === 'checkout') {
+      shop.check()
+      return
+    }
+    if (a.id === 'snack') {
+      shop.take(a.item)
       return
     }
     if (a.id === 'resident') {
@@ -273,10 +345,15 @@ export function walk(screen, life) {
         note(s.fortune, 5)
         break
       case 'soda':
-        note('咔哒！一瓶冰凉的樱花汽水')
-        break
-      case 'snack':
-        note('春日限定 · 盐渍樱花饭团')
+        if (s.pocket.yen < goods[2].price) {
+          panel('pocket')
+          break
+        }
+        s.pocket.yen -= goods[2].price
+        s.pocket.bag[2]++
+        savePocket(s)
+        handItem(s, 2)
+        note('咔哒！樱花汽水已放入随身包 · ¥' + goods[2].price)
         break
       case 'cat':
         s.petTime = s.t
@@ -341,6 +418,14 @@ export function walk(screen, life) {
   function runTrain(dt) {
     if (!s.started && s.t < 9) return
     rail.timer -= dt
+    const before = rail.doors
+    rail.doors = clamp(rail.doors + (!rail.travel && rail.timer > 0.64 ? dt * 1.68 : -dt * 2.1), 0, 1)
+    if (
+      before === 1 &&
+      rail.doors < 1 &&
+      (s.mode === 'ride' || Math.hypot(s.x - railX, s.z - rail.z) < 9)
+    )
+      audio.cue('doors')
     if (rail.travel) {
       const u = clamp(1 - rail.timer / rail.duration, 0, 1)
       rail.z = mix(stops[rail.i], stops[rail.i + rail.dir], u * u * (3 - 2 * u))
@@ -350,8 +435,14 @@ export function walk(screen, life) {
         rail.travel = false
         rail.timer = rail.i === 1 ? 13 : 6.5
         if (rail.i !== 1) rail.dir = rail.i === 0 ? 1 : -1
-        if (s.mode === 'ride') leave()
-        else if (s.waiting === rail.i) board()
+        if (s.mode === 'ride') {
+          if (rail.i === s.trip.to) leave(true)
+          else {
+            rail.timer = 4.4
+            audio.cue('arrive')
+            note('停靠 ' + destinations[rail.i] + ' · 下一站 ' + destinations[s.trip.to])
+          }
+        } else if (s.waiting === rail.i) board()
         else if (s.waiting >= 0) {
           rail.dir = Math.sign(s.waiting - rail.i)
           rail.timer = 0.64
@@ -359,11 +450,13 @@ export function walk(screen, life) {
       }
     } else if (rail.timer <= 0) {
       rail.travel = true
-      rail.duration = rail.timer = duration(rail.i, rail.i + rail.dir)
+      rail.doors = 0
+      rail.duration = rail.timer =
+        duration(rail.i, rail.i + rail.dir) * (s.mode === 'ride' && s.trip.scenic ? 1.85 : 1)
     }
     if (s.mode === 'ride') {
-      s.x = railX
-      s.z = rail.z
+      s.x = railX + s.seat * 0.826
+      s.z = rail.z + s.aisle
       s.near = null
     } else if (Math.abs(s.x - railX) < 1.695 && Math.abs(s.z - rail.z) < 10.756) {
       s.x = railX + (s.x < railX ? -1.729 : 1.729)
@@ -373,6 +466,7 @@ export function walk(screen, life) {
   function tick(dt) {
     if ((s.panel && s.panel !== 'climate') || document.hidden) return
     s.t += dt
+    if (s.item?.kind === 'eat' && s.t - s.item.since > 1.54) s.item = null
     tickClimate(s, dt)
     runTrain(dt)
     updateCats(s, dt)
@@ -391,6 +485,17 @@ export function walk(screen, life) {
       s.petView = null
     s.yaw += (pressed('ArrowLeft') - pressed('ArrowRight')) * dt * 1.806
     s.pitch = clamp(s.pitch + (pressed('KeyR') - pressed('KeyC')) * dt * 1.234, -1.432, 1.432)
+    if (s.mode === 'ride' && !s.seat) {
+      const dz = clamp(-x * sin(s.yaw) - z * cos(s.yaw), -1, 1)
+      const next = clamp(s.aisle + dz * dt * 1.72, -4.12, 4.12)
+      s.speed = Math.abs(next - s.aisle) / dt
+      s.stepX = ((next - s.aisle) * -sin(s.yaw)) / (dt * 2)
+      s.stepZ = ((next - s.aisle) * cos(s.yaw)) / (dt * 2)
+      s.aisle = next
+      s.z = rail.z + next
+      s.stride += dt * s.speed * 4
+      s.bob += dt * s.speed * 4
+    } else if (s.mode === 'ride') s.speed = s.stepX = s.stepZ = 0
     if (s.mode === 'walk') {
       const speed =
         (pressed('ShiftLeft') || pressed('ShiftRight') || Math.hypot(stick.x, stick.y) > 0.91
@@ -417,9 +522,10 @@ export function walk(screen, life) {
       }
       const inside = s.x < -4.17 && s.x > -13.81 && s.z < 6.84 && s.z > -0.09
       if (inside && !s.inside) audio.cue('shop')
+      if (!inside && s.inside && clearCart(s)) note('未结账的商品已放回货架')
       s.inside = inside
       if (s.waiting >= 0 && Math.hypot(s.x - 8.71, s.z - stops[s.waiting]) > 6) {
-        s.waiting = -1
+        clearTrip()
         note('已离开站台')
       }
       let best = 1,
@@ -432,7 +538,8 @@ export function walk(screen, life) {
           near = a
         }
       }
-      s.near = life.prompt(s, near)
+      s.near = shelf(s, life.prompt(s, near))
+      if (s.near?.id === 'checkout' && s.toast === s.tillHint) s.until = 0
       let dist = Infinity
       for (let [i, p] of sights.entries()) {
         const d = Math.hypot(s.x - p.x, s.z - p.z)
@@ -448,7 +555,8 @@ export function walk(screen, life) {
       if (s.x < -22.21 && s.x > -31.68) visit(3)
       if (near?.id.startsWith('rail')) visit(2)
     }
-    const head = s.mode === 'ride' ? 1.902 : s.mode === 'sit' ? 1.236 : heightAt(s.x, s.z) + 1.59
+    const head =
+      s.mode === 'ride' ? (s.seat ? 1.576 : 1.902) : s.mode === 'sit' ? 1.236 : heightAt(s.x, s.z) + 1.59
     let crouch = 0
     if (s.petView) {
       const c = s.petView,
@@ -458,11 +566,7 @@ export function walk(screen, life) {
       crouch = 0.604 * weight
       c.amount = weight
       s.yaw = c.yaw + weight * c.pan
-      s.pitch = mix(
-        c.pitch,
-        -Math.atan2(1.093 - crouch, Math.max(c.d - c.lean - 0.094, 0.21)),
-        weight,
-      )
+      s.pitch = mix(c.pitch, -Math.atan2(1.093 - crouch, Math.max(c.d - c.lean - 0.094, 0.21)), weight)
       if (t >= 2.53) s.petView = null
     }
     s.lean = s.petView ? s.petView.lean * s.petView.amount : s.lean * Math.exp(-dt * 20)
@@ -471,12 +575,23 @@ export function walk(screen, life) {
     updateShelter(s)
     const target = s.parasol && !s.shelter ? 1 : 0
     s.lift =
-      s.quietMotion || s.mode === 'ride'
-        ? target
-        : s.lift + clamp(target - s.lift, -dt * 2.45, dt * 2.1)
+      s.quietMotion || s.mode === 'ride' ? target : s.lift + clamp(target - s.lift, -dt * 2.45, dt * 2.1)
   }
   let save = () => {}
   function command(id) {
+    if (id === 'secondary') return secondary()
+    if (id === 'depart' || id.startsWith('dest-')) {
+      const from = platform(s)
+      const to = id === 'depart' ? s.destination : Number(id.slice(5))
+      if (s.panel === 'pass' && from >= 0 && destinations[to] && to !== from && s.waiting < 0) {
+        if (id === 'depart') {
+          panel()
+          requestTrain(from, to)
+        } else s.destination = to
+      }
+      return
+    }
+    if (shop.transact(id)) return
     if (id.startsWith('sky-')) {
       forecast(s, id.slice(4))
       return
@@ -577,6 +692,27 @@ export function walk(screen, life) {
       panel('climate')
       return
     }
+    if (k === 'KeyI' && !s.photo) {
+      panel('pocket')
+      return
+    }
+    if (k === 'KeyQ') {
+      if (['pass', 'shop'].includes(s.panel)) panel()
+      else secondary()
+      return
+    }
+    if (s.panel === 'pass') {
+      if (/^Digit[123]$/.test(k)) command('dest-' + (Number(k.slice(-1)) - 1))
+      if (k === 'KeyE' || k === 'Enter') {
+        command('depart')
+        return
+      }
+    } else if (s.panel === 'shop' && /^Digit[1-8]$/.test(k)) command('plus-' + (Number(k.slice(-1)) - 1))
+    else if (s.panel === 'shop' && k === 'KeyE') {
+      command('till')
+      return
+    } else if (s.panel === 'checkout' && k === 'KeyE')
+      command(s.pocket.yen < total(s.cart) ? 'loadcard' : 'pay')
     if (s.panel) return
     if (k === 'KeyU') {
       command('umbrella')
@@ -691,6 +827,20 @@ export function describe(s, renderer) {
     player: [s.x, s.eye, s.z].map((x) => +x.toFixed(2)),
     speed: +s.speed.toFixed(2),
     body: s.body,
+    shopping: {
+      basket: s.cart,
+      amount: total(s.cart),
+      quantity: count(s.cart),
+      atTill: atTill(s),
+      held: s.item,
+      ...s.pocket,
+    },
+    journey: {
+      ...s.trip,
+      seat: s.seat,
+      aisle: s.aisle,
+      selected: s.panel === 'pass' ? s.destination : undefined,
+    },
     yaw: +(s.yaw % TAU).toFixed(3),
     pitch: +s.pitch.toFixed(3),
     stamps: s.stamps,

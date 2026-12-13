@@ -3,9 +3,11 @@ import { sights, remaining } from './walk.js'
 import { audio } from './sound.js'
 import { trees } from './nature.js'
 import { obstacles } from './kit.js'
+import { outingUI } from './outing-ui.js'
 const $ = (id) => document.getElementById(id)
 const cloud = '<path d="M17 16H6a4.5 4.5 0 0 1-.3-9A6.2 6.2 0 0 1 17.6 8a4 4 0 1 1-.6 8Z"/>'
 const icons = {
+  bag: '<rect x="4" y="7" width="16" height="14" rx="3"/><path d="M9 9V6a3 3 0 0 1 6 0v3M8 15h8"/>',
   rain: cloud + '<path d="m7 19-1 2m6-2-1 3m6-3-1 2"/>',
   storm: cloud + '<path fill="currentColor" d="M13 11 9 17h3l-1 5 5-7h-4z"/>',
   clearing:
@@ -133,7 +135,7 @@ export function controls(game) {
     update()
   })
   $('overlay').addEventListener('click', (e) => {
-    if (s.panel === 'climate' && e.target === $('overlay')) {
+    if (e.target === $('overlay')) {
       command('close')
       update()
     }
@@ -145,13 +147,15 @@ export function controls(game) {
     fn(value)
   }
   function update() {
-    change('body', [s.panel, s.target, s.locked, s.hidden, s.photo, s.moved].join(), () => {
+    outingUI(s, change, icon)
+    const playing = s.moved || !!s.item || s.mode === 'ride'
+    change('body', [s.panel, s.target, s.locked, s.hidden, s.photo, playing].join(), () => {
       document.body.className = [
         s.target === 2 ? 'night' : '',
         s.locked ? 'lock' : '',
         s.hidden ? 'clear' : '',
         s.photo ? 'photo' : '',
-        s.moved ? 'playing' : '',
+        playing ? 'playing' : '',
       ].join(' ')
     })
     change(
@@ -279,12 +283,18 @@ export function controls(game) {
       s.waiting >= 0
         ? '还有 ' + remaining(s) + ' 秒 · 取消候车'
         : s.mode === 'ride'
-          ? '提前下车'
+          ? s.trip.scenic && s.rail.travel
+            ? s.trip.to === s.rail.i + s.rail.dir
+              ? ''
+              : '下一站下车'
+            : '提前下车'
           : s.mode === 'sit'
             ? '起身'
             : speech && (s.near?.id === 'resident' || s.near?.id === 'cat')
               ? ''
-              : s.near?.name
+              : s.near?.id.startsWith('rail')
+                ? '快速坐一站'
+                : s.near?.name
     change('act', act || '', (v) => ($('action').innerHTML = v ? '<kbd>E</kbd>' + v : ''))
   }
   update()

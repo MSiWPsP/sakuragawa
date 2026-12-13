@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { resident } from './people.js'
 import {
   effects,
   box,
@@ -61,6 +62,8 @@ const blueGlass = painted(
   0.176,
   0.74,
 )
+const names = ['海岸通り', '桜川町', '花見坂']
+const latin = ['KAIGAN-DORI', 'SAKURAGAWA', 'HANAMIZAKA']
 const route = painted(
   'route',
   512,
@@ -70,7 +73,7 @@ const route = painted(
     c.fillRect(0, 0, 512, 120)
     c.fillStyle = '#c03935'
     c.fillRect(9, 9, 125, 102)
-    lettering(c, '急行', 72, 59, 49, white, 800, 'jp')
+    lettering(c, '普通', 72, 59, 49, white, 800, 'jp')
     lettering(c, '桜 川 町', 317, 46, 61, '#ffefa9', 800, 'jp')
     lettering(c, 'S A K U R A G A W A', 317, 96, 21, '#ffefa9')
   },
@@ -141,23 +144,77 @@ function cab() {
   box(0, 0.259, 0.44, 0.59, 0.133, 0.135, metal)
   for (let i of [-1, 1]) rod([0.25 * i, 0.36, 0.259], [0.82 * i, 0.138, 0.263], 0.037, metal)
 }
-function coach() {
+// Two panels slide clear of the doorway at the platform side. The same
+// opening fraction drives the leaves visible from the aisle.
+function panels(z, inside) {
+  const leaves = [-1, 1].map((k) =>
+    moving(() => {
+      const p = z + k * 0.325
+      const x = inside ? 1.209 : 1.355
+      const face = inside ? -1 : 1
+      box(x, 1.594, p, 0.041, 2.103, 0.65, inside ? '#e5dacf' : white)
+      box(x + face * 0.025, 1.049, p, 0.019, 0.991, 0.65, inside ? '#c39265' : paint)
+      box(x + face * 0.04, 1.42, p, 0.017, 0.055, 0.65, trim)
+      box(x + face * 0.023, 2.042, p, 0.022, 0.948, 0.494, metal)
+      if (!inside) plane(x + 0.04, 2.042, p, 0.44, 0.903, blueGlass, 0xffffff, pi / 2)
+      else box(x - 0.041, 2.042, p, 0.02, 0.852, 0.425, glass)
+      box(x + face * 0.039, 1.59, z + k * 0.016, 0.018, 2.083, 0.031, metal)
+      box(x + face * 0.048, 1.523, p, 0.01, 0.033, 0.31, '#efbf4c')
+    }),
+  )
+  effects.push((s) => {
+    const open = s.rail.doors
+    const d = 0.64 * open * open * (3 - 2 * open)
+    leaves[0].position.z = -d
+    leaves[1].position.z = d
+  })
+}
+function coach(direction) {
+  const entry = -3.264 * direction
   box(0, 0.414, 0, 2.38, 0.29, 9.94, metal)
-  box(0, 0.734, 0, 2.49, 0.52, 9.965, paint)
+  box(0, 0.55, 0, 2.49, 0.03, 9.965, '#97654a')
+  box(-1.21, 0.734, 0, 0.069, 0.52, 9.965, paint)
+  box(-0.89, 0.794, entry, 0.52, 0.32, 2.9, '#a4404e')
+  box(-1.11, 1.145, entry, 0.124, 0.439, 2.9, '#ba5968')
+  box(-1.132, 2.112, entry, 0.03, 1.061, 2.93, glass)
+  box(-1.104, 2.687, entry, 0.032, 0.117, 2.9, trim)
+  rod([-0.567, 0.529, entry - 0.48], [-0.567, 2.857, entry - 0.48], 0.028, rim)
+  for (const v of [-0.62, 0.04, 0.7]) {
+    rod([0.413, 2.868, entry + v], [0.413, 2.334, entry + v], 0.019, wood)
+    ring(0.413, 2.251, entry + v, 0.092, 0.018, cream, detail, 0, pi / 2)
+  }
   box(0, 2.945, 0, 2.47, 0.249, 9.94, white)
   box(0, 3.097, 0, 2.27, 0.25, 10.02, '#626779')
   for (let side of [-1, 1]) {
     tube(side * 1.105, 3.027, 0, 0.192, 10.03, '#626779', 0.192, 10, solids, pi / 2)
     box(side * 1.285, 2.951, 0, 0.046, 0.069, 10.045, '#3c4351')
-    box(side * 1.22, 1.236, 0, 0.104, 0.569, 9.99, paint)
-    box(side * 1.22, 2.202, 0, 0.094, 1.323, 9.99, white)
-    box(side * 1.273, 1.427, 0, 0.017, 0.047, 10, trim)
-    box(side * 1.276, 1.531, 0, 0.023, 0.05, 10, paint)
+    const panelsOnSide =
+      side < 0
+        ? [[-4.994, 4.994]]
+        : [
+            [-4.994, entry - 0.649],
+            [entry + 0.649, 4.994],
+          ]
+    for (const [start, end] of panelsOnSide) {
+      const mid = (start + end) * 0.5,
+        len = end - start
+      box(side * 1.22, 1.01, mid, 0.104, 1.022, len, paint)
+      box(side * 1.22, 2.202, mid, 0.094, 1.323, len, white)
+      box(side * 1.273, 1.427, mid, 0.017, 0.047, len, trim)
+      box(side * 1.276, 1.531, mid, 0.023, 0.05, len, paint)
+    }
     box(side * 1.276, 2.712, 0, 0.018, 0.087, 10, paint)
     for (let j = -4; j <= 4; j++) {
       let z = j * 1.088,
         door = Math.abs(j) === 3
-      if (door) {
+      if (side > 0 && j === -3 * direction) {
+        panels(z, false)
+        for (const k of [-1, 1]) box(1.297, 1.58, z + 0.663 * k, 0.08, 2.16, 0.042, metal)
+        box(1.229, 2.733, z, 0.136, 0.205, 1.414, white)
+        box(1.332, 2.656, z, 0.044, 0.058, 1.345, metal)
+        box(1.351, 0.508, z, 0.364, 0.127, 1.423, rim)
+        box(1.518, 0.559, z, 0.055, 0.018, 1.332, '#ffc159', lit)
+      } else if (door) {
         box(side * 1.295, 1.603, z, 0.049, 2.11, 1.36, metal)
         box(side * 1.322, 1.611, z, 0.026, 2.044, 1.29, white)
         box(side * 1.344, 1.032, z, 0.027, 0.959, 1.29, paint)
@@ -199,8 +256,7 @@ function coach() {
 }
 export function train() {
   const group = moving(() => {
-    at(railX, 0, -5.21, 0, coach)
-    at(railX, 0, 5.21, 0, coach)
+    for (const dir of [-1, 1]) at(railX, 0, 5.21 * dir, 0, () => coach(dir))
     box(railX, 1.531, 0, 1.98, 2.178, 0.69, dark)
   })
   group.position.z = -2
@@ -244,18 +300,32 @@ export function railway() {
   ]) {
     for (let x of [3.56, 7.59]) {
       collider(x, (a + b) / 2, 0.14, b - a, 'rail fence')
-      for (let z = a; z <= b; z += 2) {
-        tube(x, 0.419, z, 0.051, 0.846, '#f9f6dc')
-        tube(x, 0.791, z, 0.055, 0.055, '#e38c3b')
+      const center = stops.find((z) => z >= a && z <= b)
+      const spans =
+        x < 5
+          ? [[a, b]]
+          : [
+              [a, center - 2.8],
+              [center - 1.1, center + 1.1],
+              [center + 2.8, b],
+            ]
+      for (const [start, end] of spans) {
+        for (let i = 0; i <= Math.ceil((end - start) / 2); i++) {
+          const z = start + ((end - start) * i) / Math.ceil((end - start) / 2)
+          tube(x, 0.419, z, 0.051, 0.846, '#f9f6dc')
+          tube(x, 0.791, z, 0.055, 0.055, '#e38c3b')
+        }
+        for (let y of [0.302, 0.714]) rod([x, y, start], [x, y, end], 0.035, '#f9f5eb')
       }
-      for (let y of [0.302, 0.714]) rod([x, y, a], [x, y, b], 0.035, '#f9f5eb')
     }
   }
   const signals = [-16.5, 13].map((z) => {
     const lenses = [0, 1].map(() => new T.MeshBasicMaterial({ color: 0x501e2c, vertexColors: true }))
     effects.push((s) => {
       const active = s.rail.travel && Math.abs(s.rail.z - z) < 19.5
-      lenses.forEach((m, i) => m.color.set(active && Math.floor(s.t * 3) % 2 === i ? 0xff4226 : 0x522636))
+      lenses.forEach((m, i) =>
+        m.color.set(active && Math.floor(s.t * 3) % 2 === i ? 0xff4226 : 0x522636),
+      )
     })
     return lenses
   })
@@ -302,6 +372,18 @@ export function railway() {
     }
   }
   for (let i = 0; i < 3; i++) platform(stops[i], ['海 岸 通 り', '桜 川 町', '花 見 坂'][i])
+  let last = -1
+  effects.push((s) => {
+    const terminal = s.rail.dir === 1 ? 2 : 0
+    if (last === terminal) return
+    last = terminal
+    const c = route.map.image.getContext('2d')
+    c.fillStyle = '#222838'
+    c.fillRect(135, 0, 377, 120)
+    lettering(c, names[terminal], 319, 44, 60, '#ffefa9', 800, 'jp')
+    lettering(c, latin[terminal], 319, 96, 24, '#ffefa9')
+    route.map.needsUpdate = true
+  })
 }
 function platform(z, name) {
   at(9.37, 0, z, -pi / 2, () => {
@@ -329,25 +411,171 @@ function platform(z, name) {
   })
 }
 
+function onboardScreen() {
+  const display = painted('onboard', 768, 150, () => {}, 0.64, 1.04)
+  const c = display.map.image.getContext('2d')
+  let last = ''
+  effects.push((s) => {
+    if (s.mode !== 'ride') return
+    const r = s.rail,
+      station = r.travel ? r.i + r.dir : r.i
+    const title = r.travel ? (r.timer < 3 ? 'まもなく' : 'つぎは') : '停車中'
+    if (last === title + station) return
+    last = title + station
+    c.fillStyle = '#19222b'
+    c.fillRect(0, 0, 768, 150)
+    c.fillStyle = '#934046'
+    c.fillRect(14, 14, 200, 122)
+    lettering(c, title, 114, 74, 42, '#ffefcb', 800, 'jp')
+    lettering(c, names[station], 481, 55, 76, '#fbd77b', 900, 'jp')
+    lettering(c, 'S0' + (station + 1) + '    ' + latin[station], 481, 118, 27, '#c7e7cb')
+    display.map.needsUpdate = true
+  })
+  return display
+}
+
+function passengers() {
+  for (const [side, offset, style, coat, hair, specs] of [
+    [-1, -3.44, 'short', '#405875', '#372737', true],
+    [-1, 2.45, 'bob', '#ebad68', '#6c4237', false],
+    [1, 3.71, 'bun', '#69978f', '#43344a', false],
+  ]) {
+    const actor = resident({
+      offset,
+      style,
+      specs,
+      hair,
+      coat,
+      passenger: true,
+      size: 1,
+      pants: '#384056',
+      skin: '#ffceb0',
+      rainColor: cream,
+      trim: '#a63951',
+      iris: '#614741',
+    })
+    actor.body.children[1].visible = false
+    const state = {
+      x: railX + side * 1.023,
+      y: 0.987,
+      yaw: (-pi / 2) * side,
+      walk: 0,
+      phase: 0,
+      talk: -1,
+      canopy: 0,
+    }
+    effects.push((s) => {
+      actor.body.visible = s.mode === 'ride'
+      if (!actor.body.visible) return
+      state.z = s.rail.z + offset
+      actor.pose(state, s)
+    })
+  }
+}
+
+function bench(side, z, len) {
+  box(side * 1.263, 0.857, z, 0.126, 0.986, len, paint)
+  box(side * 1.033, 0.733, z, 0.518, 0.291, len, '#793549')
+  box(side * 1.221, 1.099, z, 0.154, 0.57, len, '#ae4558')
+  const n = Math.max(1, Math.round(len / 0.5))
+  for (let j = 0; j < n; j++) {
+    const middle = z + len * ((j + 0.5) / n - 0.5)
+    box(side * 0.993, 0.848, middle, 0.499, 0.083, len / n - 0.008, '#b04f62')
+    box(side * 1.148, 1.116, middle, 0.042, 0.425, len / n - 0.008, '#bb5064')
+  }
+  for (const end of [-1, 1]) {
+    const edge = z + end * (len * 0.5 - 0.032)
+    rod([side * 0.769, 0.67, edge], [side * 0.769, 1.19, edge], 0.023, rim)
+    rod([side * 0.769, 1.19, edge], [side * 1.173, 1.19, edge], 0.023, rim)
+  }
+}
 export function cabin() {
+  const info = onboardScreen()
+  passengers()
   const car = moving(() => {
     at(railX, 0, 0, 0, () => {
       box(0, 0.432, 0, 2.58, 0.104, 9.89, '#916951')
+      for (let j = -9; j <= 9; j++)
+        box(0, 0.485, 0.502 * j, 2.49, 0.002, 0.49, j % 2 ? '#b98760' : '#b38363')
+      for (const k of [-1, 1]) {
+        box(k * 0.638, 0.488, 0, 0.027, 0.005, 9.73, trim)
+        for (let j = -2; j <= 2; j++) {
+          box(k * 0.424, 2.894, j * 1.801, 0.111, 0.056, 1.58, '#fff7db', lit)
+          box(k * 0.72, 2.904, j * 1.801, 0.026, 0.057, 1.78, rim)
+        }
+      }
       box(0, 3.003, 0, 2.693, 0.146, 9.968, cream)
       box(0, 2.885, 0, 0.381, 0.061, 8.652, '#fff9d7', lit)
       for (let k of [-1, 1]) {
         box(0, 1.633, k * 4.918, 2.69, 2.629, 0.11, '#ecc898')
         box(0, 1.73, k * 4.855, 1.09, 2.429, 0.079, wood)
         box(0, 2.015, k * 4.8, 0.854, 1.096, 0.056, glass)
-        box(k * 1.263, 0.857, 0, 0.126, 0.986, 9.908, paint)
+        box(0, 2.719, k * 4.801, 1.562, 0.345, 0.104, metal)
+        plane(0, 2.719, k * 4.746, 1.514, 0.297, info, 0xffffff, k > 0 ? pi : 0)
+        box(0.316 * k, 1.32, k * 4.794, 0.031, 0.26, 0.045, rim)
+        plane(
+          0.892 * k,
+          1.873,
+          k * 4.851,
+          0.546,
+          0.802,
+          label(k > 0 ? '桜川町' : '海岸通り', '#346c75', cream, 0.68, { vertical: true, size: 0.73 }),
+          0xffffff,
+          k > 0 ? pi : 0,
+        )
+        if (k < 0) bench(k, 0, 9.66)
+        else {
+          bench(k, 0, 2.57)
+          for (const dir of [-1, 1]) {
+            bench(k, dir * 3.72, 2.201)
+            const z = dir * 1.946
+            panels(z, true)
+            box(1.104, 0.495, z, 0.276, 0.019, 1.306, '#ffbe4d')
+            for (const sign of [-1, 1]) {
+              box(1.165, 1.538, z + sign * 0.676, 0.147, 2.11, 0.06, metal)
+              rod([0.739, 0.51, z + sign * 0.756], [0.739, 2.65, z + sign * 0.756], 0.021, rim)
+            }
+            box(1.103, 2.699, z, 0.123, 0.289, 1.454, metal)
+            plane(1.035, 2.699, z, 1.385, 0.264, info, 0xffffff, -pi / 2)
+          }
+        }
         box(k * 1.263, 2.728, 0, 0.146, 0.551, 9.908, cream)
-        box(k * 1.033, 0.793, 0, 0.518, 0.19, 8.57, '#994455')
-        box(k * 1.221, 1.099, 0, 0.154, 0.57, 8.57, '#bb5361')
-        for (let y of [1.36, 2.439]) box(k * 1.233, y, 0, 0.126, 0.058, 9.898, metal)
+        for (let y of [1.36, 2.439]) {
+          if (k < 0) box(k * 1.233, y, 0, 0.126, 0.058, 9.898, metal)
+          else
+            for (const [z, len] of [
+              [0, 2.56],
+              [-3.73, 2.22],
+              [3.73, 2.22],
+            ])
+              box(1.233, y, z, 0.126, 0.058, len, metal)
+        }
+        for (const z of [-3.62, 0, 3.62]) {
+          const txt =
+            z === 0
+              ? '海岸通り   ━   桜川町   ━   花見坂'
+              : z < 0
+                ? '春の桜川　さくら祭り'
+                : 'はるマート　桜おむすび'
+          plane(
+            k * 1.181,
+            2.691,
+            z,
+            1.69,
+            0.285,
+            label(txt, z === 0 ? '#216b6b' : z < 0 ? '#af425b' : '#db9b63', cream, 5.94, {
+              size: 0.59,
+              night: 0.82,
+            }),
+            0xffffff,
+            (-k * pi) / 2,
+          )
+        }
         rod([k * 0.714, 2.654, -4.889], [k * 0.714, 2.654, 4.897], 0.035, rim)
         for (let i = -3; i <= 3; i++) {
           let z = i * 1.394 + 0.63
-          box(k * 1.247, 1.884, z, 0.098, 1.137, 0.096, wood)
+          if (k < 0 || Math.abs(Math.abs(z) - 1.946) > 0.673)
+            box(k * 1.247, 1.884, z, 0.098, 1.137, 0.096, wood)
           rod([k * 0.715, 2.656, z], [k * 0.715, 2.454, z], 0.014, wood)
           ring(k * 0.715, 2.367, z, 0.082, 0.018, cream, detail, 0, pi / 2)
         }

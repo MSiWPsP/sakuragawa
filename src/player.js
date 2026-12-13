@@ -2,6 +2,7 @@ import * as T from 'three'
 import { puppet, contactShadow } from './puppet.js'
 import { jacket, sleeve, trousers } from './outfit.js'
 import { playerUmbrella } from './umbrella.js'
+import { provisions } from './carry.js'
 import { V, scene, sin, cos, mix, clamp, glowMat, obstacles } from './kit.js'
 import { heightAt } from './places.js'
 
@@ -77,6 +78,8 @@ export function firstPerson() {
   const arms = [-1, 1].map((side) => sleeve(rig, side))
   const legs = [-1, 1].map((side) => trousers(rig, side))
   const umbrella = playerUmbrella(arms[1].palm)
+  const items = provisions()
+  arms[1].palm.add(items.holder)
   const view = rig.skinMesh(glowMat(0.22, 0.34, { side: T.DoubleSide }))
   // Layer 3 is excluded from mirrors. Layer 2 supplies moving shadows;
   // only the shadow camera sees the head and neck.
@@ -97,10 +100,11 @@ export function firstPerson() {
   return (s, camera) => {
     const lift = s.lift
     umbrella(s, lift)
+    const prop = items.show(s, arms)
     view.visible = !s.photo
     const gait = Math.min(1, Math.hypot(s.stepX, s.stepZ))
     const run = smoothstep(s.speed, 3.32, 5.77)
-    const seated = s.mode === 'sit',
+    const seated = s.mode === 'sit' || !!s.seat,
       riding = s.mode === 'ride'
     const motion = Number(!s.quietMotion)
     const crouch = s.petView?.amount || 0
@@ -120,14 +124,14 @@ export function firstPerson() {
       grip: s.photo ? 0 : +lift.toFixed(2),
       stride: +(gait * sin(s.stride)).toFixed(3),
       petHand: s.petView ? (s.petView.left ? 'left' : 'right') : undefined,
+      prop: prop?.id,
     }
     if (!view.visible) return
     shield(s)
     view.position.copy(camera.position)
     view.rotation.y = s.yaw
     const bob = camera.position.y - s.eye
-    const floor =
-      (riding ? 0.484 : heightAt(s.x, s.z) + (s.inside ? 0.045 : 0.014)) - camera.position.y
+    const floor = (riding ? 0.484 : heightAt(s.x, s.z) + (s.inside ? 0.045 : 0.014)) - camera.position.y
     const breath = motion * 0.003 * sin(s.t * 1.91)
     const swing = sin(s.stride),
       phase = cos(s.stride)
@@ -187,11 +191,7 @@ export function firstPerson() {
         -0.047 + walk * (0.18 + run * 0.063) - run * 0.077 + angleDown * 0.089,
       )
       end.lerp(
-        target.set(
-          side * (seated ? 0.143 : 0.236),
-          seated ? -0.436 : -0.623,
-          seated ? -0.055 : -0.072,
-        ),
+        target.set(side * (seated ? 0.143 : 0.236), seated ? -0.436 : -0.623, seated ? -0.055 : -0.072),
         rest,
       )
       palm.rotation.set(
@@ -207,10 +207,7 @@ export function firstPerson() {
         const reach = smoothstep(t, 0.21, 0.72) * smoothstep(2.53 - t, 0.18, 0.61)
         pose.setFromEuler(angles.set(-0.32 - 0.064 * sin(6.4 * t), side * 1.04, side * 1.65, 'YXZ'))
         palm.quaternion.slerp(pose, reach)
-        target
-          .copy(s.petView.contact)
-          .sub(view.position)
-          .applyAxisAngle(T.Object3D.DEFAULT_UP, -s.yaw)
+        target.copy(s.petView.contact).sub(view.position).applyAxisAngle(T.Object3D.DEFAULT_UP, -s.yaw)
         target.x += side * 0.028
         target.y += 0.043
         target.z = Math.max(-0.79, target.z)
@@ -239,11 +236,37 @@ export function firstPerson() {
         target.add(delta.copy(wrist).applyQuaternion(palm.quaternion))
         end.lerp(target, raise)
       }
-      curl(smoothstep(grip, 0, 0.37), rest)
+      const holding = prop?.side === side
+      if (holding) {
+        const { lift, taste, drink } = prop
+        const pitch = clamp(s.pitch, -0.44, 0.24)
+        pose.setFromEuler(
+          angles.set(
+            (drink ? 0.05 : -0.14) + (drink ? 1.05 : 0.12) * taste,
+            side * 0.22,
+            side * (0.09 + 0.026 * sway),
+            'ZXY',
+          ),
+        )
+        palm.quaternion.slerp(pose, lift)
+        target.set(
+          side * mix(mix(0.249, 0.112, portrait), 0.072, taste) + 0.009 * sway,
+          -0.19 + pitch * 0.36 + breath + bobHand + 0.064 * taste,
+          -0.478 + 0.17 * angleDown + 0.21 * taste,
+        )
+        target.add(delta.copy(wrist).applyQuaternion(palm.quaternion))
+        end.lerp(target, lift)
+      }
+      curl(
+        holding
+          ? (prop.drink ? 0.72 : prop.id === 8 ? 0.94 : 0.68) * prop.lift
+          : smoothstep(grip, 0, 0.37),
+        rest,
+      )
       palm.position.copy(end).sub(delta.copy(wrist).applyQuaternion(palm.quaternion))
       const stretch = petting ? crouch : 0
       lower.scale.x = lower.scale.z = 1 - 0.12 * stretch
-      pole.set(side * (0.34 + raise * 0.42 + stretch * 0.52), -0.67, 1)
+      pole.set(side * (0.34 + raise * 0.42 + stretch * 0.52 + (holding ? 0.52 : 0)), -0.67, 1)
       limb(upper, lower, 0.329, 0.303, 0.34)
     }
   }

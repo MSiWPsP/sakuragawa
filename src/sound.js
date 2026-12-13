@@ -88,8 +88,8 @@ function initialize() {
   roof = rustle(413, 0.43)
 }
 const notes = [
-  76, 79, 81, 0, 83, 81, 79, 0, 74, 76, 79, 74, 0, 71, 0, 0, 72, 76, 79, 0, 83, 86, 88, 83, 81, 79, 0, 76,
-  74, 0, 71, 0,
+  76, 79, 81, 0, 83, 81, 79, 0, 74, 76, 79, 74, 0, 71, 0, 0, 72, 76, 79, 0, 83, 86, 88, 83, 81, 79, 0,
+  76, 74, 0, 71, 0,
 ]
 export const audio = {
   enabled: false,
@@ -104,6 +104,21 @@ export const audio = {
   },
   cue(what) {
     if (!this.enabled) return
+    if (what === 'pick' || what === 'cash') {
+      tone(what === 'cash' ? 1174 : 888, 0.094, 0.109)
+      if (what === 'cash') {
+        tone(1568, 0.15, 0.114, 0.118)
+        textureHit(2720, 1, 0.47, 0.226, 0.14, 0.34)
+      }
+      return
+    }
+    if (what === 'bite' || what === 'sip') {
+      for (let i = 0; i < 3; i++) {
+        if (what === 'sip') tone(304 + i * 29, 0.158, 0.085, 0.44 + i * 0.16, 160)
+        else textureHit(2580 - i * 270, 1.1, 0.165, 0.27, 0, 0.42 + i * 0.24)
+      }
+      return
+    }
     if (what === 'cat') {
       tone(710, 0.239, 0.107, 0, 991, 'triangle')
       tone(988, 0.471, 0.083, 0.14, 583, 'triangle')
@@ -121,6 +136,8 @@ export const audio = {
     const tune = {
       shop: [740, 988, 1110, 988, 740, 880],
       rail: [587, 784, 880, 1174],
+      arrive: [1174, 988, 784, 587],
+      doors: [988, 740],
       soda: [1120, 1397, 1760],
       snack: [698, 880, 1174],
       start: [784, 1175],
