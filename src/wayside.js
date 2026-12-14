@@ -900,6 +900,8 @@ function props(line, a, rand, rotors) {
         }
       }
       for (let k of [-1, 1]) {
+        // Leave a west-window view corridor onto the village green.
+        if (line === 4 && k === -1 && d <= 130) continue
         if (j % 2 === 0) cottage(x + 12 * k, z, (-k * pi) / 2, rand, rand() > 0.42 ? 5.2 : 3.25)
         else tree(x + 7 * k, 0, z, 4 + rand() * 4, rand() > 0.7)
         tree(x + 19 * k, 0, z, 7 + rand() * 3)
@@ -986,6 +988,55 @@ const paddy = new T.MeshPhongMaterial({
   specular: '#ffffdf',
   shininess: 42,
 })
+// Aoba is a through-train landmark, not a selectable stop yet. Use real
+// world coordinates in the resident approach chunk so both directions see it.
+function aobaVillage() {
+  const road = '#b7aa8a'
+  box(-21.5, 0.058, 106.7, 3.28, 0.12, 31.2, road)
+  box(-26.7, 0.067, 111.7, 11.06, 0.13, 2.88, road)
+  cottage(-28, 96, pi / 2, seed(35091), 3.75)
+  cottage(-32, 119.8, pi / 2, seed(35189), 4.32)
+  tree(-29.94, 0, 105.3, 6.5)
+  tree(-33.6, 0, 125.1, 5.8)
+  const green = '#315e56'
+  // The cooperative shop's open display sits above the road facing the train.
+  at(-18.9, 0, 110.55, pi / 2, () => {
+    box(0, 0.151, 0, 6.85, 0.29, 4.9, '#887b6c')
+    box(0, 1.43, -2.13, 6.57, 2.89, 0.14, '#eadaba')
+    for (const k of [-1, 1]) {
+      box(k * 3.21, 1.44, -0.26, 0.15, 2.9, 3.83, '#d2b28e')
+      box(k * 3.11, 1.48, 1.92, 0.18, 2.96, 0.2, wood)
+      box(k * 1.6, 3.12, -0.18, 3.51, 0.18, 5.36, '#485462', solids, 0, 0, -k * 0.18)
+      box(k * 1.84, 0.63, 1.37, 2.21, 0.7, 0.73, '#97734d')
+      box(k * 1.84, 1.03, 1.37, 2.35, 0.15, 0.87, wood)
+    }
+    box(0, 2.8, 2.05, 6.61, 0.18, 1.53, wood)
+    box(0, 2.64, 2.79, 6.66, 0.26, 0.08, green)
+    for (let i = 0; i < 9; i++) {
+      if (i % 2 === 0) box((i - 4) * 0.7, 2.627, 2.84, 0.28, 0.23, 0.04, '#ecc792')
+      const k = i < 5 ? -1 : 1
+      const x = k * (1.02 + (i % 5) * 0.37)
+      box(x, 1.206, 1.55, 0.28, 0.19, 0.26, i % 3 ? '#b47b49' : '#939f4d')
+    }
+    box(0, 2.72, 2.34, 4.02, 0.53, 0.12, green)
+    plane(0, 2.72, 2.409, 3.82, 0.45, label('青葉共同売店', green, cream, 8.49, { night: 1.05 }))
+    box(0, 2.49, -0.24, 0.42, 0.27, 0.36, '#ffdfa6', lit)
+    box(2.65, 0.32, 2.66, 0.56, 0.64, 0.4, red)
+    box(2.65, 0.5, 2.879, 0.28, 0.035, 0.03, cream)
+  })
+  // Kitchen gardens in the foreground and a single water trough by the lane.
+  box(-16.7, 0.07, 96.8, 6.35, 0.14, 10.2, '#857656')
+  for (let j = 0; j < 5; j++)
+    box(-19.14 + j * 1.19, 0.19, 96.8, 0.53, 0.24, 9.35, j % 2 ? '#587d49' : '#86a657', detail)
+  for (let j = 0; j < 8; j++) {
+    const z = 91.6 + 1.12 * j
+    box(-13.6, 0.38, z, 0.087, 0.76, 0.09, '#a18c71', detail)
+  }
+  box(-13.6, 0.51, 95.5, 0.07, 0.082, 7.86, '#a18c71', detail)
+  box(-22.6, 0.29, 104.38, 0.66, 0.58, 1.72, '#92998b', detail)
+  box(-22.6, 0.585, 104.38, 0.48, 0.023, 1.48, '#74a098', detail)
+}
+
 export function section(line, index) {
   const a = index * 45,
     b = a + 45,
@@ -1009,6 +1060,7 @@ export function section(line, index) {
       }
     }
     props(line, a, rand, rotors)
+    if (line === 4 && index === 2) aobaVillage()
   })
   group.add(earth(line, index === 1 ? (line === 3 ? 39 : 51) : a, b))
   if (line === 4 && ((a >= 180 && a < 495) || (a >= 675 && a < 1025) || a === 1035 || a === 1080))

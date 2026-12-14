@@ -56,6 +56,7 @@ try {
           [803, '白灯塔', 'lighthouse'],
         ]
       : [
+          [110, '青叶村', 'aoba-village'],
           [266, '镜田', 'paddies'],
           [570, '红川铁桥', 'river'],
           [700, '风车之丘', 'windmill'],
