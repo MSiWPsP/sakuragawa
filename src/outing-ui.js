@@ -328,6 +328,7 @@ export function outingUI(s, change, icon) {
     modal
       ? [
           s.panel,
+          s.panel === 'trail-guide' ? s.region + '/' + s.skyMode + '/' + Math.floor(s.minute) : '',
           s.terminalVenue?.id,
           s.townAction,
           s.millGate,

@@ -1,4 +1,67 @@
-import { action, at, box, collider, detail, label, pi, plane } from './kit.js'
+import {
+  action,
+  at,
+  box,
+  canvas,
+  collider,
+  detail,
+  effects,
+  glowMat,
+  label,
+  pi,
+  plane,
+  texture,
+} from './kit.js'
+import { clockText } from './climate.js'
+
+let sharedClock
+function clock() {
+  if (sharedClock) return sharedClock
+  // Share a single small texture across the streamed stations. No animated meshes
+  // or per-frame uploads; the same town clock keeps time on both lines.
+  const image = canvas(128, 128, () => {})
+  const ctx = image.getContext('2d')
+  const map = texture(image)
+  const material = glowMat(0.12, 0.6, { map, alphaTest: 0.45 })
+  material.userData.nocast = true
+  let last = -1
+  function update(s) {
+    const minute = Math.floor(s.minute)
+    if (minute === last) return
+    last = minute
+    const hand = (turn, length, width, tint, start = 0) => {
+      const a = turn * 2 * pi - pi / 2
+      ctx.beginPath()
+      ctx.moveTo(64 + Math.cos(a) * start, 64 + Math.sin(a) * start)
+      ctx.lineTo(64 + Math.cos(a) * length, 64 + Math.sin(a) * length)
+      ctx.strokeStyle = tint
+      ctx.lineWidth = width
+      ctx.lineCap = 'round'
+      ctx.stroke()
+    }
+    const disc = (r, tint) => {
+      ctx.beginPath()
+      ctx.arc(64, 64, r, 0, 2 * pi)
+      ctx.fillStyle = tint
+      ctx.fill()
+    }
+    ctx.clearRect(0, 0, 128, 128)
+    disc(63, '#394c50')
+    disc(57, '#c5935f')
+    disc(53, '#fff4d6')
+    for (let i = 0; i < 12; i++) hand(i / 12, 47, i % 3 ? 2 : 4, '#435556', i % 3 ? 42 : 38)
+    hand((minute % 720) / 720, 27, 7, '#344752')
+    hand((minute % 60) / 60, 40, 4, '#a2483d')
+    disc(4, '#344752')
+    map.needsUpdate = true
+  }
+  update({ minute: 930 })
+  effects.push((s) => {
+    if (!s.express && s.mode === 'walk' && [0, 3, 4].includes(s.region)) update(s)
+  })
+  sharedClock = material
+  return material
+}
 
 const boards = { 0: [12.25, 10.9], 3: [14.65, 7.4], 4: [13.8, 8.5] }
 export function stationGuideNear(line, x, z) {
@@ -27,6 +90,8 @@ export function buildTrailBoard(line) {
       0.13,
       label(line === 3 ? 'SHICHIRI' : line === 4 ? 'INAHOHARA' : 'SAKURAGAWA', null, ivory, 8.75),
     )
+    box(0, 1.99, 0.04, 0.105, 0.3, 0.095, wood)
+    plane(0, 2.25, 0.093, 0.58, 0.58, clock())
     if (!line) {
       collider(0, 0, 1.19, 0.19)
       action(0, 0.68, 1.42, 'trail-guide', '看车站散步指南')
@@ -63,9 +128,22 @@ const trails = {
     ],
   },
 }
+const rainyStops = {
+  0: '可到旧书店、海岸汤或河岸小亭避雨。',
+  3: '海堤是露天路。可以先去旧船具屋或渔协值班所。',
+  4: '田埂是露天路。可以先去精米所、广播室或集会所。',
+}
 export function trailGuide(s) {
   const g = trails[s.region] || trails[0]
+  const rainy = s.skyMode === 'rain' || s.skyMode === 'storm'
+  const weather = {
+    sun: '晴天',
+    rain: '小雨',
+    storm: '雷雨',
+    clearing: '雨后',
+  }[s.skyMode]
   return `<div class="pad trailGuide"><small>${g.code}</small><h1>${g.title}</h1>
+  <p class="trailWeather"><b>站钟 <time>${clockText(s.minute)}</time> · ${weather || '晴天'}</b>${rainy ? ` <span>${rainyStops[s.region] || rainyStops[0]}</span>` : ''}</p>
   <ol>${g.routes.map(([title, desc]) => `<li><b>${title}</b><p>${desc}</p></li>`).join('')}</ol>
   <button class="go" data-do="map">查看${s.region ? '区域' : '小镇'}地图　→</button>
   <button class="textBtn" data-do="close">继续散步</button></div>`

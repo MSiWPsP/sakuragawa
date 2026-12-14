@@ -2347,3 +2347,5 @@ body[data-tasting] #notice {
 .trailGuide li { margin-bottom: 8px; padding: 8px 10px; border-radius: 9px; background: #eeeae1; }
 .trailGuide li p { margin: 3px 0; }
 @media (max-height: 480px) { .trailGuide li { padding: 5px 8px; } }
+.trailWeather { margin: 8px 0; padding: 6px 10px; border-inline-start: 3px solid #5a827a; background: #e9efe8; }
+.trailWeather time { font-variant-numeric: tabular-nums; }
