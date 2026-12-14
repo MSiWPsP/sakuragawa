@@ -1,3 +1,4 @@
+import { rooms, roomAt, visitActions, coffeeInHand, coffee, roomPrompt } from './visits.js'
 import { updateCats, catPositions } from './cats.js'
 import { updateShelter } from './shelter.js'
 import { climate, setMinute, forecast, tickClimate, climateState, weatherNames } from './climate.js'
@@ -169,6 +170,7 @@ export function walk(screen, life) {
     s.hidden = false
     s.panel = s.panel === id ? '' : id
   }
+  const venue = visitActions(s, panel, note, stop)
   const shop = shopping(s, panel, note)
   function clearTrip() {
     s.seat = s.aisle = 0
@@ -176,7 +178,7 @@ export function walk(screen, life) {
     s.waiting = -1
   }
   function warp(i) {
-    const to = sights[i]
+    const to = sights[i] || rooms[i - sights.length]
     if (!to) return
     panel()
     clearTrip()
@@ -191,7 +193,8 @@ export function walk(screen, life) {
     s.yaw = to.yaw
     s.pitch = to.pitch
     s.eye = heightAt(s.x, s.z) + 1.59
-    s.zone = i
+    s.zone = sights[i] ? i : 0
+    s.room = null
     s.moved = i !== 0
     s.started = true
     s.until = 0
@@ -202,7 +205,7 @@ export function walk(screen, life) {
     if (i === 0) {
       Object.assign(rail, { z: -2, i: 1, dir: 1, timer: 17, travel: false, doors: 1 })
     }
-    visit(i)
+    if (sights[i]) visit(i)
     if (returned) note('未结账的商品已放回货架')
   }
   function visit(i) {
@@ -249,7 +252,7 @@ export function walk(screen, life) {
       } else note('已返回 ' + destinations[rail.i] + ' 站台')
     }
     if (s.sea) {
-      ;[s.x, s.z] = s.sea
+      ;[s.x, s.z, s.yaw, s.pitch] = s.sea
       s.sea = null
     }
     stop()
@@ -303,6 +306,8 @@ export function walk(screen, life) {
       s.destination = from === 1 ? 0 : 1
       panel('pass')
     } else if (s.inside) panel('shop')
+    else if (coffeeInHand(s)) coffee(s, note)
+    else if (s.room) venue(s.near?.id === 'visit-menu' ? 'chat' : 'menu')
   }
   function interact() {
     if (s.photo) return
@@ -318,6 +323,7 @@ export function walk(screen, life) {
     const a = s.near
     if (a?.id === 'cat' && s.petView) return
     if (!a) return
+    if (a.id.startsWith('visit-')) return venue(a.id.slice(6))
     s.started = true
     if (a.id.startsWith('rail')) {
       const i = Number(a.id.slice(-1))
@@ -393,7 +399,7 @@ export function walk(screen, life) {
         s.pitch = -0.074
         break
       case 'sea':
-        s.sea = [s.x, s.z]
+        s.sea = [s.x, s.z, s.yaw, s.pitch]
         s.x = a.x
         s.z = a.z + 0.763
         s.yaw = -0.306
@@ -466,7 +472,8 @@ export function walk(screen, life) {
   function tick(dt) {
     if ((s.panel && s.panel !== 'climate') || document.hidden) return
     s.t += dt
-    if (s.item?.kind === 'eat' && s.t - s.item.since > 1.54) s.item = null
+    if (s.item?.kind === 'eat' && s.t - s.item.since > 1.54)
+      handItem(s, s.item.id >= 9 && s.pocket.sips ? s.item.id : -1)
     tickClimate(s, dt)
     runTrain(dt)
     updateCats(s, dt)
@@ -524,6 +531,12 @@ export function walk(screen, life) {
       if (inside && !s.inside) audio.cue('shop')
       if (!inside && s.inside && clearCart(s)) note('未结账的商品已放回货架')
       s.inside = inside
+      const room = roomAt(s.x, s.z)
+      if (room && room !== s.room) {
+        audio.cue('shop')
+        note(room.name + ' · ' + room.tip, 2.2)
+      }
+      s.room = room || null
       if (s.waiting >= 0 && Math.hypot(s.x - 8.71, s.z - stops[s.waiting]) > 6) {
         clearTrip()
         note('已离开站台')
@@ -538,7 +551,7 @@ export function walk(screen, life) {
           near = a
         }
       }
-      s.near = shelf(s, life.prompt(s, near))
+      s.near = room ? roomPrompt(s) : shelf(s, life.prompt(s, near))
       if (s.near?.id === 'checkout' && s.toast === s.tillHint) s.until = 0
       let dist = Infinity
       for (let [i, p] of sights.entries()) {
@@ -556,7 +569,15 @@ export function walk(screen, life) {
       if (near?.id.startsWith('rail')) visit(2)
     }
     const head =
-      s.mode === 'ride' ? (s.seat ? 1.576 : 1.902) : s.mode === 'sit' ? 1.236 : heightAt(s.x, s.z) + 1.59
+      s.mode === 'ride'
+        ? s.seat
+          ? 1.576
+          : 1.902
+        : s.mode === 'sit'
+          ? s.room?.kind === 'home'
+            ? 0.98
+            : 1.236
+          : heightAt(s.x, s.z) + (s.room ? 1.64 : 1.59)
     let crouch = 0
     if (s.petView) {
       const c = s.petView,
@@ -579,6 +600,12 @@ export function walk(screen, life) {
   }
   let save = () => {}
   function command(id) {
+    if (id.startsWith('visit-')) return venue(id.slice(6))
+    if (id === 'coffee') {
+      panel()
+      coffee(s, note)
+      return
+    }
     if (id === 'secondary') return secondary()
     if (id === 'depart' || id.startsWith('dest-')) {
       const from = platform(s)
@@ -697,7 +724,7 @@ export function walk(screen, life) {
       return
     }
     if (k === 'KeyQ') {
-      if (['pass', 'shop'].includes(s.panel)) panel()
+      if (['pass', 'shop', 'venue'].includes(s.panel)) panel()
       else secondary()
       return
     }
@@ -845,7 +872,10 @@ export function describe(s, renderer) {
     pitch: +s.pitch.toFixed(3),
     stamps: s.stamps,
     inside: s.inside,
-    area: sights[s.zone].name,
+    area: s.room?.name || sights[s.zone].name,
+    room: s.room?.name,
+    open: s.room?.open,
+    lan: s.networkState,
     sky: s.target,
     climate: climateState(s),
     audio: audio.enabled,

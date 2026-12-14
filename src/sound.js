@@ -104,6 +104,14 @@ export const audio = {
   },
   cue(what) {
     if (!this.enabled) return
+    if (what === 'spring' || what === 'stars') {
+      const melody =
+        what === 'spring'
+          ? [659, 784, 880, 1175, 988, 880, 784, 659, 587, 784, 659, 523]
+          : [494, 659, 740, 988, 880, 740, 659, 587, 494, 440, 494, 659]
+      melody.forEach((hz, i) => tone(hz, 1.13, 0.115, i * 0.287))
+      return
+    }
     if (what === 'pick' || what === 'cash') {
       tone(what === 'cash' ? 1174 : 888, 0.094, 0.109)
       if (what === 'cash') {

@@ -1,3 +1,4 @@
+import { blossoms, drinks, hasFlowers, coffeeInHand, roomName } from './visits.js'
 import { clockText } from './climate.js'
 import { stations, goods, platform, atTill, count, total, discount } from './journey.js'
 
@@ -104,14 +105,65 @@ function route(s) {
   ${wide('depart', s.rail.i === from && !s.rail.travel ? '领取车票并上车　→' : '领取车票并候车　→')}
   <footer>免费乘车 · 途中可坐下看风景，到站自动下车。</footer></div>`
 }
+function venue(s, icon) {
+  const r = s.room,
+    p = s.pocket,
+    flowers = hasFlowers(p),
+    vase = p['vase' + r.id]
+  const cafe = r.kind === 'cafe',
+    home = r.kind === 'home'
+  const cost = cafe ? 280 : flowers ? 0 : 360
+  const row = (id, name, tip, tag, col) =>
+    button(
+      'visit-' + id,
+      `<i style="background:${col}"></i><div><b>${name}</b><small>${tip}</small></div><strong>${tag}</strong>`,
+      'order',
+      p.yen < cost,
+    )
+  let content = ''
+  if (home) {
+    content =
+      `<p>壁龛里的花瓶 · ${blossoms[vase] || '等一束花'}<br>随身花束 · ${blossoms[p.flowers] || '还没有选花'}</p>` +
+      (flowers || vase != null
+        ? wide('visit-vase', flowers ? (vase != null ? '交换花束' : '把花插进花瓶') : '取回花束')
+        : '<button class="go" data-to="7">前往海风花店　→</button>') +
+      '<p>花束会保存在这户人家。走到壁龛旁，按 E 可以播放音乐。</p>'
+  } else if (cafe && p.sips) {
+    content =
+      `<p>${drinks[p.coffee]}还剩 ${p.sips} 口，喝完再点下一杯吧。</p>` +
+      wide('coffee', coffeeInHand(s) ? '喝一口' : '拿出饮品')
+  } else {
+    content =
+      (cafe ? drinks : blossoms)
+        .map((name, i) =>
+          row(
+            cafe ? ['latte', 'matcha'][i] : 'flowers' + i,
+            name,
+            cafe
+              ? ['深烘浓缩 · 鲜牛奶', '宇治抹茶 · 绵密奶泡'][i]
+              : ['柔粉色 · 早春', '向阳黄 · 初夏', '雾紫色 · 雨季'][i],
+            cost ? money(cost) : '换花',
+            cafe ? ['#bd8255', '#8da65f'][i] : ['#ef8d9b', '#ecb934', '#a295e1'][i],
+          ),
+        )
+        .join('') +
+      (cost > p.yen ? wide('loadcard', '领取 ¥2,000 游览金') : '') +
+      `<p>${cafe ? '可带走，也可以到窗边坐下，按 Q 小口慢饮。' : flowers ? '带着花束可以免费换花。' : '带到民宅，放进壁龛里的花瓶。'}</p>`
+  }
+  return `<div class="pad venue ${r.kind}"><div class="crest">${icon(r.icon)}</div><small>桜川町　/　${r.jp}</small><h1>${r.name}</h1>
+ <div class="bill"><b>${roomName(s)}</b><span>余额　${money(p.yen)}</span></div>${content}</div>`
+}
+const bagCount = (p) => count(p.bag) + Number(!!p.sips) + Number(hasFlowers(p))
 function bag(s) {
   const p = s.pocket,
     t = p.ticket
   return `<div class="pad"><small>SAKURAGAWA　/　旅の記録</small>
   <h1>随身包</h1><div class="ic"><span>桜 川 カ ー ド</span><strong>${money(p.yen)}</strong>
   ${p.yen < 2000 ? button('loadcard', '领 ¥2,000 游览金') : '<span>IC</span>'}</div>
-  <div class="bill"><b>随身物品　${count(p.bag)}</b>${s.item ? button('putaway', '收起手中物品') : ''}</div>
-  ${count(p.bag) ? goods.map((g, i) => (p.bag[i] ? `<div class="bagLine">${product(g)}<b>${g.name} × ${p.bag[i]}</b>${button('carry-' + i, '拿出')}${button('eat-' + i, g.drink ? '喝掉' : '吃掉')}</div>` : '')).join('') : '<p>在春日便利店结账后，就能带上喜欢的食物去散步。</p>'}
+  <div class="bill"><b>随身物品　${bagCount(p)}</b>${s.item ? button('putaway', '收起手中物品') : ''}</div>
+  ${p.sips ? `<div class="bagLine"><b>${drinks[p.coffee]} · 剩 ${p.sips} 口</b>${button('coffee', coffeeInHand(s) ? '喝一口' : '拿出')}</div>` : ''}
+  ${hasFlowers(p) ? `<div class="bagLine"><b>${blossoms[p.flowers]} · 花束</b>${button('visit-bouquet', '拿出')}</div>` : ''}
+  ${bagCount(p) ? goods.map((g, i) => (p.bag[i] ? `<div class="bagLine">${product(g)}<b>${g.name} × ${p.bag[i]}</b>${button('carry-' + i, '拿出')}${button('eat-' + i, g.drink ? '喝掉' : '吃掉')}</div>` : '')).join('') : '<p>在春日便利店结账后，就能带上喜欢的食物去散步。</p>'}
   ${p.receipt ? button('receipt', '查看上次的购物小票　→', 'textBtn') : ''}
   <div class="ticket">${t ? `<small>乘车纪念　No. ${num(p.rides)}</small><h2>${stations[t.from]}　→　${stations[t.to]}</h2>${stamp}${button('stub', '拿出纪念车票　→')}` : '<b>樱川线</b><p>坐电车到站后，留下一张纪念车票。</p>'}
   <div class="punches">${stations.map((v, i) => `<span class="${p.visited & (1 << i) ? 'punched' : ''}">${v}</span>`).join('')}</div></div>
@@ -120,11 +172,12 @@ function bag(s) {
 export function outingUI(s, change, icon) {
   change('ticketInHand', s.body?.prop === 8, (v) => document.body.toggleAttribute('data-ticket', v))
   change('tasting', s.item?.kind === 'eat', (v) => document.body.toggleAttribute('data-tasting', v))
-  const modal = ['shop', 'checkout', 'receipt', 'pass', 'pocket'].includes(s.panel)
+  const modal = ['shop', 'checkout', 'receipt', 'pass', 'pocket', 'venue'].includes(s.panel)
   const trip = s.mode === 'ride',
     origin = platform(s),
     p = s.pocket
-  const visible = s.inside || trip || origin >= 0 || count(p.bag) || p.receipt || p.ticket || s.item
+  const visible =
+    s.room || s.inside || trip || origin >= 0 || bagCount(p) || p.receipt || p.ticket || s.item
   const action = trip
     ? s.seat
       ? '起身'
@@ -133,19 +186,23 @@ export function outingUI(s, change, icon) {
       ? '选站乘车'
       : s.inside
         ? '挑选商品'
-        : ''
+        : coffeeInHand(s)
+          ? '喝一口'
+          : s.near?.id === 'visit-menu'
+            ? '和店主聊天'
+            : roomName(s)
   change('second', action, (label) => {
     $('secondary').innerHTML = label ? '<kbd>Q</kbd>' + label : ''
     $('sideActions').classList.toggle('duo', !!label)
   })
   const n = count(s.cart)
-  change('bag', visible ? [n, total(s.cart), count(p.bag), s.inside].join() : '', (k) => {
+  change('bag', visible ? [n, total(s.cart), bagCount(p), s.inside].join() : '', (k) => {
     $('pocket').hidden = !k
     $('pocket').innerHTML =
       icon('bag') +
       (n
         ? '购物篮 ' + n + ' · ' + money(total(s.cart)) + ' <kbd>Q</kbd>'
-        : '随身包' + (count(p.bag) ? ' ' + count(p.bag) : '') + ' <kbd>I</kbd>')
+        : '随身包' + (bagCount(p) ? ' ' + bagCount(p) : '') + ' <kbd>I</kbd>')
     $('pocket').dataset.do = n ? 'shop' : 'pocket'
   })
   const r = s.rail,
@@ -168,7 +225,19 @@ export function outingUI(s, change, icon) {
   change(
     'outing',
     modal
-      ? [s.panel, s.destination, ...s.cart, p.yen, p.orders, p.rides, ...p.bag, s.item?.id].join()
+      ? [
+          s.panel,
+          s.destination,
+          ...s.cart,
+          p.yen,
+          p.orders,
+          p.rides,
+          ...p.bag,
+          p.sips,
+          p.flowers,
+          p['vase' + s.room?.id],
+          s.item?.id,
+        ].join()
       : '',
     (key) => {
       const el = $('outing')
@@ -181,13 +250,15 @@ export function outingUI(s, change, icon) {
       el.dataset.page = s.panel
       el.innerHTML =
         `<button data-do="close" class="close" aria-label="关闭">${icon('x')}</button>` +
-        (s.panel === 'shop'
-          ? storeFront(s)
-          : s.panel === 'pass'
-            ? route(s)
-            : s.panel === 'pocket'
-              ? bag(s)
-              : receipt(s))
+        (s.panel === 'venue'
+          ? venue(s, icon)
+          : s.panel === 'shop'
+            ? storeFront(s)
+            : s.panel === 'pass'
+              ? route(s)
+              : s.panel === 'pocket'
+                ? bag(s)
+                : receipt(s))
       el.scrollTop = top
     },
   )

@@ -1,3 +1,4 @@
+import { rooms } from './visits.js'
 import { clockText, setMinute, weatherNames } from './climate.js'
 import { sights, remaining } from './walk.js'
 import { audio } from './sound.js'
@@ -7,6 +8,8 @@ import { outingUI } from './outing-ui.js'
 const $ = (id) => document.getElementById(id)
 const cloud = '<path d="M17 16H6a4.5 4.5 0 0 1-.3-9A6.2 6.2 0 0 1 17.6 8a4 4 0 1 1-.6 8Z"/>'
 const icons = {
+  cup: '<path d="M4 9h13v5a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6ZM17 9h2a3 3 0 0 1 0 6h-2M7 6q-2-2 0-4m6 4q-2-2 0-4"/>',
+  home: '<path d="M2 11 12 3l10 8M5 10v11h14V10M10 21v-7h4v7"/>',
   bag: '<rect x="4" y="7" width="16" height="14" rx="3"/><path d="M9 9V6a3 3 0 0 1 6 0v3M8 15h8"/>',
   rain: cloud + '<path d="m7 19-1 2m6-2-1 3m6-3-1 2"/>',
   storm: cloud + '<path fill="currentColor" d="M13 11 9 17h3l-1 5 5-7h-4z"/>',
@@ -80,6 +83,8 @@ function mapArtwork() {
   svg += '<path d="M5.71 -41V49" stroke="#f9f5e2" stroke-width="1.56" stroke-dasharray=".72 .62"/>'
   for (let o of obstacles)
     if (o.tag === 'house') r(o.x - o.w, o.z - o.d, o.w * 2, o.d * 2, '#c4ad98', 0.7)
+  for (const house of rooms)
+    r(house.cx - house.d / 2, house.z - house.w / 2, house.d, house.w, '#b5806c', 0.6)
   r(-13.84, -0.03, 9.58, 6.9, '#74b7a5', 0.59)
   r(29.7, -11.25, 10.6, 7.64, '#e28566', 0.39)
   for (let t of trees)
@@ -108,17 +113,28 @@ export function controls(game) {
     mapArtwork() +
     '<text x="0" y="-44" font-size="2.57" text-anchor="middle" fill="#387480" letter-spacing="1.16">桜 川 湾</text>'
   $('pointer').innerHTML = $('you').innerHTML = pointer
-  $('pins').innerHTML = sights
+  const places = [...sights, ...rooms]
+  function district(v) {
+    $('map').classList.toggle('visiting', v)
+    $('visitTab').setAttribute('aria-pressed', v)
+    $('townTab').setAttribute('aria-pressed', !v)
+    $('directions').textContent = v
+      ? '选一栋建筑，到门口向前走即可进入。'
+      : '选择地点即可前往，到访时自动盖章。'
+  }
+  $('visitTab').onclick = () => district(true)
+  $('townTab').onclick = () => district(false)
+  $('pins').innerHTML = places
     .map(
       (p, i) =>
         '<g transform="translate(' +
-        p.x +
+        (p.cx ?? p.x) +
         ' ' +
         p.z +
         ')" data-to="' +
         i +
         '"><circle r="3.493" stroke="#fffdfa" stroke-width=".549" fill="#cc5672"/><text fill="white" y="1.274" font-size="3.62" text-anchor="middle" font-weight="bold">' +
-        (i + 1) +
+        ((i % sights.length) + 1) +
         '</text></g>',
     )
     .join('')
@@ -205,20 +221,22 @@ export function controls(game) {
     )
     change(
       'zone',
-      s.mode === 'ride'
-        ? '樱川电车'
-        : s.inside
-          ? '春日便利店'
-          : s.z < -34
-            ? '海岸通'
-            : s.x < -20
-              ? '花见川岸'
-              : s.x > 29 && s.z < 9 && s.z > -14
-                ? '樱川神社'
-                : sights[s.zone].name,
+      s.room?.name ||
+        (s.mode === 'ride'
+          ? '樱川电车'
+          : s.inside
+            ? '春日便利店'
+            : s.z < -34
+              ? '海岸通'
+              : s.x < -20
+                ? '花见川岸'
+                : s.x > 29 && s.z < 9 && s.z > -14
+                  ? '樱川神社'
+                  : sights[s.zone].name),
       (v) => ($('place').textContent = v),
     )
     change('panel', s.panel, (p) => {
+      if (p === 'map') district(false)
       $('overlay').classList.toggle('open', !!p)
       $('overlay').classList.toggle('skyPanel', p === 'climate')
       for (let id of ['map', 'help', 'climate']) $(id).classList.toggle('open', id === p)
@@ -227,7 +245,7 @@ export function controls(game) {
     change('bob', s.quietMotion, (v) => ($('motion').textContent = '步行起伏 · ' + (v ? '关' : '开')))
     change('map', s.stamps, (v) => {
       $('total').textContent = v.toString(2).split('1').length - 1 + ' / 6'
-      $('index').innerHTML = sights
+      $('index').innerHTML = places
         .map(
           (p, i) =>
             '<button data-to="' +
@@ -237,7 +255,7 @@ export function controls(game) {
             '"><span class="seal">' +
             icon(p.icon) +
             '</span><div><b>' +
-            (i + 1) +
+            ((i % sights.length) + 1) +
             '　' +
             p.name +
             '</b><small>' +

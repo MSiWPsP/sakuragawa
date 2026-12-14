@@ -131,7 +131,11 @@ export function firstPerson() {
     view.position.copy(camera.position)
     view.rotation.y = s.yaw
     const bob = camera.position.y - s.eye
-    const floor = (riding ? 0.484 : heightAt(s.x, s.z) + (s.inside ? 0.045 : 0.014)) - camera.position.y
+    const floor =
+      (riding
+        ? 0.484
+        : heightAt(s.x, s.z) + (s.room?.kind === 'home' ? 0.11 : s.inside || s.room ? 0.045 : 0.014)) -
+      camera.position.y
     const breath = motion * 0.003 * sin(s.t * 1.91)
     const swing = sin(s.stride),
       phase = cos(s.stride)

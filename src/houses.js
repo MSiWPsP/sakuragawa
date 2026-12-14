@@ -1,3 +1,5 @@
+import { rooms } from './visits.js'
+import { buildRoom } from './rooms.js'
 import { roofAt } from './shelter.js'
 import * as T from 'three'
 import {
@@ -103,19 +105,12 @@ export function roof(w, d, y, rise, col, trim, side = false) {
     }
   })
 }
-function windows(x, y, z, w, h, timber, shoji = false) {
-  let light = shoji || rnd() < 0.37
+function windows(x, y, z, w, h, timber, shoji = false, hidden = false) {
+  const light = shoji || rnd() < 0.37
+  const tint = light ? pick(['#ffdfa4', '#ffcb85', '#ffd390']) : pick(['#506579', '#536875', '#6e8795'])
+  if (hidden) return
   box(x, y, z, w + 0.164, h + 0.127, 0.12, timber)
-  box(
-    x,
-    y,
-    z + 0.061,
-    w,
-    h,
-    0.052,
-    light ? pick(['#ffdfa4', '#ffcb85', '#ffd390']) : pick(['#506579', '#536875', '#6e8795']),
-    light ? glass : detail,
-  )
+  box(x, y, z + 0.061, w, h, 0.052, tint, light ? glass : detail)
   box(x, y - h * 0.5, z + 0.084, w + 0.27, 0.11, 0.202, timber, detail)
   let n = shoji ? 9 : 4
   for (let j = 1; j < n; j++)
@@ -170,10 +165,14 @@ export function home(x, z, yaw, w = 7, d = 7, kind = -1, low = false) {
       top = pick(tile),
       h = low ? 3.31 : rnd(5.51, 6.05),
       side = rnd() < 0.46
-    collider(0, 0, w + 0.09, d + 0.08, 'house')
+    const room = rooms.find((r) => r.cx === x && r.z === z)
     shade(0, 0, w * 1.75, d * 1.64)
-    box(0, h / 2, 0, w, h, d, col, solids, 0, 0, 0, 0.39)
-    box(0, 0.207, 0, w + 0.099, 0.409, d + 0.093, '#837772')
+    if (room) buildRoom(room, w, d, yaw, h, col)
+    else {
+      collider(0, 0, w + 0.09, d + 0.08, 'house')
+      box(0, h / 2, 0, w, h, d, col, solids, 0, 0, 0, 0.39)
+      box(0, 0.207, 0, w + 0.099, 0.409, d + 0.093, '#837772')
+    }
     for (let sx of [-1, 1])
       for (let sz of [-1, 1]) box(sx * w * 0.496, h / 2, sz * d * 0.496, 0.173, h, 0.17, timber)
     box(0, h - 0.124, 0, w + 0.19, 0.241, d + 0.171, timber)
@@ -183,16 +182,16 @@ export function home(x, z, yaw, w = 7, d = 7, kind = -1, low = false) {
     // Shop front and the private entrance.
     at(0, 0, d / 2, 0, () => {
       for (let s of [-1, 1]) {
-        box(s * w * 0.21, 1.51, 0, 0.112, 2.923, 0.152, timber)
-        windows(s * w * 0.347, 1.545, 0.047, w * 0.219, 1.61, timber, true)
-        box(s * w * 0.345, 0.493, 0.087, w * 0.269, 0.545, 0.097, timber)
+        if (!room) box(s * w * 0.21, 1.51, 0, 0.112, 2.923, 0.152, timber)
+        windows(s * w * 0.347, 1.545, 0.047, w * 0.219, 1.61, timber, true, !!room)
+        if (!room) box(s * w * 0.345, 0.493, 0.087, w * 0.269, 0.545, 0.097, timber)
         if (!low) windows(s * w * 0.235, 4.311, 0.042, w * 0.331, 1.637, timber)
       }
-      box(0, 1.197, 0.106, 2.247, 2.394, 0.15, timber)
-      windows(0, 1.319, 0.175, 1.917, 1.852, timber, true)
-      box(0, 1.19, 0.304, 0.064, 2.34, 0.058, timber)
-      box(0, 0.082, 0.398, 2.72, 0.162, 0.924, '#978c81')
-      awning(w + 0.58, 2.741, 1.088, top)
+      if (!room) box(0, 1.197, 0.106, 2.247, 2.394, 0.15, timber)
+      windows(0, 1.319, 0.175, 1.917, 1.852, timber, true, !!room)
+      if (!room) box(0, 1.19, 0.304, 0.064, 2.34, 0.058, timber)
+      if (!room) box(0, 0.082, 0.398, 2.72, 0.162, 0.924, '#978c81')
+      awning(w + 0.58, room ? 3.14 : 2.741, 1.088, top)
       if (!low && rnd() < 0.65) {
         box(0, 3.31, 0.439, w * 0.901, 0.166, 0.94, iron)
         box(0, 4.092, 0.857, w * 0.897, 0.085, 0.073, timber)
@@ -202,35 +201,45 @@ export function home(x, z, yaw, w = 7, d = 7, kind = -1, low = false) {
       if (kind >= 0) {
         glow(0, 1.025, 8.39, 6.31)
         let [name, banner, bg] = shops[kind]
-        box(0, 2.968, 0.366, 3.19, 0.726, 0.19, timber)
-        plane(
-          0,
-          2.965,
-          0.47,
-          3.08,
-          0.631,
-          label(name, cream, timber, 4.83, { border: true, font: 'serif' }),
-        )
-        for (let j = -2; j <= 2; j++) {
-          box(j * 0.511, 2.187, 0.64, 0.487, 0.712, 0.033, bg)
-          if (Math.abs(j) < 2)
-            plane(
-              j * 0.511,
-              2.17,
-              0.662,
-              0.397,
-              0.382,
-              label(
-                banner.length === 1 ? (j === 0 ? banner : '✿') : j === 0 ? '✿' : banner[j < 0 ? 0 : 1],
-                null,
-                cream,
-                1,
-                { font: 'serif', size: 0.89 },
-              ),
-            )
+        if (!room) {
+          box(0, 2.968, 0.366, 3.19, 0.726, 0.19, timber)
+          plane(
+            0,
+            2.965,
+            0.47,
+            3.08,
+            0.631,
+            label(name, cream, timber, 4.83, { border: true, font: 'serif' }),
+          )
+          for (let j = -2; j <= 2; j++) {
+            box(j * 0.511, 2.187, 0.64, 0.487, 0.712, 0.033, bg)
+            if (Math.abs(j) < 2)
+              plane(
+                j * 0.511,
+                2.17,
+                0.662,
+                0.397,
+                0.382,
+                label(
+                  banner.length === 1 ? (j === 0 ? banner : '✿') : j === 0 ? '✿' : banner[j < 0 ? 0 : 1],
+                  null,
+                  cream,
+                  1,
+                  { font: 'serif', size: 0.89 },
+                ),
+              )
+          }
+        } else {
+          banner = room.kind === 'cafe' ? '珈琲' : '花屋'
         }
         for (let j of [-2, -1, 1, 2])
-          lantern(j * 1.17, 2.156, 0.868, 1.09, j > 0 ? ['麺', '甘', '茶', '酒', '花', '湯'][kind] : '桜')
+          lantern(
+            j * 1.17,
+            2.156,
+            0.868,
+            1.09,
+            j > 0 ? ['麺', '甘', '茶', '酒', '花', '湯'][kind] : '桜',
+          )
         at(-w * 0.465, 0, 0.67, -pi / 2, () => {
           box(0, 3.51, 0, 0.835, 2.07, 0.212, timber)
           for (let s of [1, -1])

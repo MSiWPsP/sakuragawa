@@ -47,6 +47,7 @@
         title="撑伞或收伞 (U)"
         data-icon="umbrella"
       ></button>
+      <button id="network" hidden title="向同行的朋友挥手 (G)"></button>
       <button id="pocket" data-do="pocket" hidden></button>
       <div id="trip" hidden></div>
       <button data-do="map" id="locator" aria-label="打开小镇地图">
@@ -78,7 +79,9 @@
     <div id="stick"><div id="thumb"></div></div>
     <div id="notice" role="status"></div>
     <div id="fortune" role="status"></div>
-    <div id="sideActions"><button id="action" data-do="act"></button><button id="secondary" data-do="secondary"></button></div>
+    <div id="sideActions">
+      <button id="action" data-do="act"></button><button id="secondary" data-do="secondary"></button>
+    </div>
     <div id="photo">
       <div class="tools">
         <button data-do="closePhoto" data-icon="x" title="退出拍照" aria-label="退出拍照"></button>
@@ -141,13 +144,17 @@
             <svg viewBox="-51 -51 102 105" aria-label="街道与地标">
               <g id="land"></g>
               <g id="pins"></g>
+              <g id="friends" pointer-events="none"></g>
               <g id="you"></g>
             </svg>
           </div>
           <aside>
-            <h3>漫游纪念章 <span id="total"></span></h3>
+            <nav id="district">
+              <button id="townTab">地标 <span id="total"></span></button
+              ><button id="visitTab">进店串门</button>
+            </nav>
             <div id="index"></div>
-            <footer>选择地点即可前往，到访时自动盖章。</footer>
+            <footer id="directions">选择地点即可前往，到访时自动盖章。</footer>
           </aside>
         </div>
       </section>
@@ -159,7 +166,15 @@
           </div>
           <button class="close" data-icon="x" data-do="close" title="关闭"></button>
         </header>
-        <p>在站台选站乘车，或在便利店挑好食物，去入口旁找葵结账。车票和买好的食物都在随身包里。</p>
+        <p>
+          按 M 选「进店串门」，到门前向里走。在咖啡馆点一杯拿铁，或从花店带一束花去民宅，按 Q 插花。按 I
+          打开随身包。
+        </p>
+        <div id="invitation" hidden>
+          <b>局域网同行 · 按 G 挥手</b>
+          <p>点选链接，复制给同一网络的朋友。地图上可以找到大家。背包、时间和列车各自独立。</p>
+          <input aria-label="局域网邀请链接" readonly />
+        </div>
         <div class="instructions">
           <div><b>W A S D</b>移动</div>
           <div><b>Shift</b>奔跑</div>

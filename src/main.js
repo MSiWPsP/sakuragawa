@@ -1,3 +1,4 @@
+import { multiplayer } from './multiplayer.js'
 import { mobileResolution, pixelRatio } from './display.js'
 import { firstPerson } from './player.js'
 import { rainfall } from './rain.js'
@@ -58,7 +59,8 @@ function start() {
   let frameNumber = 0
   const game = walk(screen, life),
     s = game.s,
-    ui = controls(game)
+    ui = controls(game),
+    syncFriends = multiplayer(game)
   const gl = renderer.getContext(),
     dbg = gl.getExtension('WEBGL_debug_renderer_info')
   const software = dbg && /swiftshader|llvmpipe/i.test(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL))
@@ -116,6 +118,7 @@ function start() {
     updateShelter(s)
     atmosphere(s, camera, renderer)
     life.draw(s)
+    syncFriends()
     s.catState = null
     for (let update of effects) update(s)
     player(s, camera)

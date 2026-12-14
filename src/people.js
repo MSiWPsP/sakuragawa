@@ -494,6 +494,15 @@ export function resident(o) {
       (f.activity === '挑选商品' ? 0.27 : 0)
     h.rotation.z = 0.038 * sin(0.97 * t) + wave * 0.068
     eyes.scale.y = blink(t, 3.96)
+    if (f.sitting) {
+      hips.position.y = 0.5
+      for (const { thigh, shin, foot, s: side } of legs) {
+        thigh.rotation.x = -1.46
+        thigh.rotation.z = side * 0.05
+        shin.rotation.x = 1.52
+        foot.rotation.x = -0.06
+      }
+    }
     if (o.passenger) {
       hips.position.y = 0
       const sway = s.quietMotion || !s.rail.travel ? 0 : 0.034 * sin(s.t * 3.41 + o.offset * 0.05)
@@ -514,16 +523,17 @@ export function resident(o) {
       }
       return
     }
-    for (const { thigh, shin, foot, s: side } of legs) {
-      const a = step + (side === 1 ? 0 : pi),
-        rise = Math.max(0, -sin(a))
-      const z = 0.231 * cos(a) * w,
-        drop = hips.position.y - 0.089 - 0.09 * rise * w
-      const k = Math.acos(clamp(Math.hypot(z, drop) / 0.738, 0, 1))
-      thigh.rotation.x = -Math.atan2(z, drop) - k
-      shin.rotation.x = k * 2
-      foot.rotation.x = -thigh.rotation.x - shin.rotation.x + 0.2 * rise * w
-    }
+    if (!f.sitting)
+      for (const { thigh, shin, foot, s: side } of legs) {
+        const a = step + (side === 1 ? 0 : pi),
+          rise = Math.max(0, -sin(a))
+        const z = 0.231 * cos(a) * w,
+          drop = hips.position.y - 0.089 - 0.09 * rise * w
+        const k = Math.acos(clamp(Math.hypot(z, drop) / 0.738, 0, 1))
+        thigh.rotation.x = -Math.atan2(z, drop) - k
+        shin.rotation.x = k * 2
+        foot.rotation.x = -thigh.rotation.x - shin.rotation.x + 0.2 * rise * w
+      }
     for (const { arm, elbow, hand, s: side } of arms) {
       const raised = side === 1 && !clerk ? wave * (1 - f.canopy) : 0
       const browsing =

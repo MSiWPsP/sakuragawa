@@ -6,6 +6,8 @@
   "scripts": {
     "build": "node build.mjs",
     "dev": "node build.mjs --serve",
+    "lan": "node lan.mjs",
+    "test:visits": "node build.mjs && node qa/visits.mjs && node qa/lan.mjs",
     "test": "node build.mjs && node qa/display.mjs && node qa/check.mjs && node qa/controls.mjs"
   },
   "dependencies": {

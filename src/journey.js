@@ -44,8 +44,12 @@ export function pocket() {
       (!p.receipt || (list(p.receipt.cart) && valid(p.receipt.yen) && valid(p.receipt.minute))) &&
       (!p.ticket ||
         ([0, 1, 2].includes(p.ticket.from) && [0, 1, 2].includes(p.ticket.to) && valid(p.ticket.minute)))
-    )
+    ) {
+      if (![0, 1].includes(p.coffee) || ![1, 2, 3].includes(p.sips)) p.sips = 0
+      for (const field of ['flowers', 'vase2', 'vase5'])
+        if (![0, 1, 2].includes(p[field])) p[field] = null
       return p
+    }
   } catch {}
   return { yen: 2000, bag: blank(), receipt: null, ticket: null, rides: 0, orders: 0, visited: 0 }
 }

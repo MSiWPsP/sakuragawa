@@ -265,7 +265,7 @@ const up = V(0, 1, 0),
   n = V(),
   col = new T.Color(),
   rot = new T.Euler()
-function stamp(g, x, y, z, w, h, d, color, m, rx = 0, ry = 0, rz = 0, uvx = 1, uvy = 1, ao = 0) {
+export function stamp(g, x, y, z, w, h, d, color, m, rx = 0, ry = 0, rz = 0, uvx = 1, uvy = 1, ao = 0) {
   const pos = local(x, y, z),
     b = batch(m, pos)
   if (rx?.isQuaternion) quat.setFromAxisAngle(up, angle).multiply(rx)

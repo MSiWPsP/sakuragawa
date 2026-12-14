@@ -1,3 +1,4 @@
+import { bunch, mug } from './decor.js'
 import * as T from 'three'
 import { packageModel } from './market.js'
 import { stations, goods } from './journey.js'
@@ -154,7 +155,12 @@ export function provisions() {
   const portions = goods.map((g) => prepare(() => portion(g)))
   const paper = ticket()
   holder.add(paper.face)
-  models.push(paper.face)
+  models.push(
+    paper.face,
+    prepare(() => mug()),
+    prepare(() => mug(true)),
+  )
+  for (let i = 0; i < 3; i++) models.push(prepare(() => bunch(i, 0.62, true)))
   const all = [...models, ...portions]
   holder.traverse((o) => o.layers.set(3))
   return {
@@ -170,11 +176,15 @@ export function provisions() {
         side = arm.side
       if (holder.parent !== arm.palm) arm.palm.add(holder)
       const eat = item.kind === 'eat'
-      const model = (eat ? portions : models)[item.id],
-        g = goods[item.id]
+      const model = (eat && item.id < 8 ? portions : models)[item.id],
+        g =
+          goods[item.id] ||
+          (item.id === 8 ? null : item.id < 11 ? { drink: true, type: 'cup' } : { type: 'flowers' })
       for (const part of all) part.visible = part === model
       const drink = g?.drink
       const dims = {
+        cup: [1, 1, 1, -0.018, -0.038, 0],
+        flowers: [1, 1, 1, -0.019, -0.034, 0],
         rice: [0.79, 0.79, 0.57, -0.041, -0.033, -0.006],
         meal: [0.77, 0.79, 0.78, -0.082, 0.019, -0.022],
         bite: [0.82, 0.82, 0.7, -0.018, -0.029, -0.006],

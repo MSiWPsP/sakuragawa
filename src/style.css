@@ -1800,3 +1800,143 @@ body[data-outing] :is(#sideActions, #stick, #hud, #notice:not(:empty)) {
 body[data-tasting] #notice {
   bottom: 59%;
 }
+#district {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: #eee7de;
+  margin-bottom: 10px;
+}
+#district button {
+  flex: 1;
+  padding: 7px 1px;
+  font-size: 13px;
+  font-weight: 650;
+  color: #6e6362;
+  border-radius: 9px;
+}
+#district [aria-pressed='true'] {
+  background: #fffdfa;
+  color: #ae405b;
+  box-shadow: 0 2px 6px #734c4318;
+}
+#district #total {
+  float: none;
+  font-size: 12px;
+  margin-left: 3px;
+}
+#map:not(.visiting) :is(#pins, #index) > :nth-child(n + 7),
+#map.visiting :is(#pins, #index) > :nth-child(-n + 6) {
+  display: none;
+}
+#map.visiting #pins circle {
+  fill: #287a70;
+}
+#map.visiting .seal {
+  border: 0;
+  color: #236961;
+  background: #d6e8de;
+}
+.venue.cafe {
+  --accent: #874431;
+}
+.venue.home {
+  --accent: #3f5872;
+}
+.venue .crest {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff6de;
+  display: grid;
+  place-items: center;
+  margin: 0 auto 8px;
+}
+.venue .crest svg {
+  width: 32px;
+  height: 32px;
+}
+.venue > small,
+#outing .venue h1 {
+  display: block;
+  text-align: center;
+  color: var(--accent);
+}
+.venue .order {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  text-align: left;
+  background: #f5eee3;
+  gap: 14px;
+  border-radius: 13px;
+  padding: 14px;
+  margin: 9px 0;
+}
+.order i {
+  width: 24px;
+  height: 24px;
+  border-radius: 100%;
+  border: 3px solid white;
+  box-shadow: 0 0 0 1px #d7c8bb;
+}
+.order strong {
+  margin-left: auto;
+  color: var(--accent);
+}
+.order:disabled {
+  opacity: 0.52;
+}
+.order small {
+  display: block;
+}
+#network:not([hidden]) {
+  position: absolute;
+  top: var(--edge);
+  left: 50%;
+  transform: translateX(-50%);
+  background: #14584de6;
+  border: 1px solid #fffa;
+  color: white;
+  padding: 9px 15px;
+  border-radius: 30px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+#network:disabled {
+  background: #624c49ed;
+}
+#invitation {
+  margin: 12px 0;
+  padding: 12px;
+  background: #e3efe7;
+  border-radius: 12px;
+  color: #19514b;
+  font-size: 14px;
+}
+#invitation input {
+  border: 0;
+  padding: 9px;
+  width: 100%;
+  border-radius: 6px;
+  color: inherit;
+  user-select: text;
+}
+@media (max-width: 840px) {
+  #network:not([hidden]) {
+    top: 68px;
+    left: auto;
+    right: calc(var(--edge) + 45px);
+    transform: none;
+    font-size: 11px;
+    padding: 7px 9px;
+  }
+}
+@media (max-width: 490px) {
+  #network:not([hidden]) {
+    top: 110px;
+    right: var(--edge);
+  }
+}
