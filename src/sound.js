@@ -126,6 +126,11 @@ export const audio = {
   },
   cue(what) {
     if (!this.enabled || ctx?.state !== 'running') return
+    if (/^key[1-4]$/.test(what)) return melody([523, 587, 659, 784][Number(what.at(-1)) - 1])
+    if (what === 'schoolBell') {
+      ;[523, 659, 784, 587].forEach((hz, i) => melody(hz, 0.36 + i * 0.42, 0.102))
+      return
+    }
     if (what === 'spring' || what === 'stars') {
       const melody =
         what === 'spring'

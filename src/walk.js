@@ -534,7 +534,12 @@ export function walk(screen, life) {
     s.t += dt
     if (s.item?.kind === 'eat' && s.t - s.item.since > 1.54)
       handItem(s, s.item.id >= 9 && s.pocket.sips ? s.item.id : -1)
+    const previousMinute = s.minute
     tickClimate(s, dt)
+    if (!s.region && !s.express && previousMinute < 1020 && s.minute >= 1020) {
+      audio.cue('schoolBell')
+      if (s.room?.kind === 'school') note('五点了 · 河对岸也能听到放学铃')
+    }
     if (s.express) express.tick(dt)
     else if (!s.region) runTrain(dt)
     if (!s.region && !s.express) {
@@ -873,6 +878,12 @@ export function walk(screen, life) {
       else secondary()
       return
     }
+    if (s.panel === 'venue' && s.room?.kind === 'arcade' && ['KeyE', 'Space', 'Enter'].includes(k)) {
+      e.preventDefault()
+      return venue('brake')
+    }
+    if (s.panel === 'venue' && s.room?.kind === 'school' && /^Digit[1-4]$/.test(k))
+      return venue('note' + k.at(-1))
     if (s.panel === 'pass') {
       if (k === 'Digit4' || k === 'Digit5') return command('express' + (Number(k.at(-1)) - 1))
       if (/^Digit[123]$/.test(k)) command('dest-' + (Number(k.slice(-1)) - 1))

@@ -1,3 +1,5 @@
+import { townVenues } from './town-days.js'
+import { schoolyard, publicSigns } from './town-rooms.js'
 import { rooms } from './visits.js'
 import { buildRoom } from './rooms.js'
 import { roofAt } from './shelter.js'
@@ -198,9 +200,10 @@ export function home(x, z, yaw, w = 7, d = 7, kind = -1, low = false) {
         for (let j = -11; j <= 11; j++)
           box(j * w * 0.04, 3.704, 0.852, 0.054, 0.779, 0.073, timber, detail)
       }
-      if (kind >= 0) {
+      const localVenue = townVenues[room?.kind]
+      if (kind >= 0 || localVenue) {
         glow(0, 1.025, 8.39, 6.31)
-        let [name, banner, bg] = shops[kind]
+        let [name, banner, bg] = shops[kind] || []
         if (!room) {
           box(0, 2.968, 0.366, 3.19, 0.726, 0.19, timber)
           plane(
@@ -229,6 +232,9 @@ export function home(x, z, yaw, w = 7, d = 7, kind = -1, low = false) {
                 ),
               )
           }
+        } else if (localVenue) {
+          banner = localVenue.banner
+          bg = localVenue.accent
         } else {
           banner = room.kind === 'post' ? '郵便' : room.kind === 'cafe' ? '珈琲' : '花屋'
           if (room.kind === 'post') bg = '#9f3937'
@@ -239,7 +245,15 @@ export function home(x, z, yaw, w = 7, d = 7, kind = -1, low = false) {
             2.156,
             0.868,
             1.09,
-            room?.kind === 'post' ? '〒' : j > 0 ? ['麺', '甘', '茶', '酒', '花', '湯'][kind] : '桜',
+            localVenue
+              ? room.kind === 'bath'
+                ? 'ゆ'
+                : localVenue.banner[0]
+              : room?.kind === 'post'
+                ? '〒'
+                : j > 0
+                  ? ['麺', '甘', '茶', '酒', '花', '湯'][kind]
+                  : '桜',
           )
         at(-w * 0.465, 0, 0.67, -pi / 2, () => {
           box(0, 3.51, 0, 0.835, 2.07, 0.212, timber)
@@ -286,7 +300,7 @@ export function home(x, z, yaw, w = 7, d = 7, kind = -1, low = false) {
         lamp(-1.37, 2.09, 0.354, 1.27)
       }
       for (let k = 0; k < 3; k++) pot(w * 0.297 + k * 0.481, 0.51 + rnd(0, 0.27), rnd(0.71, 1.13))
-      if (kind < 0) bush(-w * 0.331, 0.79, 1.249, 0, true)
+      if (kind < 0 && !localVenue) bush(-w * 0.331, 0.79, 1.249, 0, true)
       shade(0, 0.246, w * 1.623, 2.806)
     })
     for (let k of [-1, 1])
@@ -352,8 +366,10 @@ export function lots() {
   ]) {
     home(35.371, z, -pi / 2, 7.318, 9.47, k, z === 30)
   }
-  for (let z of [-32, -23, -10, -2, 5, 18, 26, 42])
-    home(-39, z, pi / 2, 6.421, 7.286, z === 5 ? 2 : -1, z === -10 || z === 26)
+  schoolyard()
+  publicSigns()
+  for (let z of [-32, -23, -10, -2, 5, 18, 42])
+    home(-39, z, pi / 2, 6.421, 7.286, z === 5 ? 2 : -1, z === -10)
   for (let z of [-28, -14, 3, 19, 34]) {
     for (let x of [-46, 42]) tree(x, z, rnd(1.16, 1.8), false)
   }
@@ -374,5 +390,5 @@ export function lots() {
   vending(-5.91, -5.211, pi / 2, true)
   vending(12.601, 2.97, -pi / 2)
   vending(-34.95, 13.72, pi / 2)
-  for (let z of [-27, 2, 22]) tree(-15.405, z, 1.031, false)
+  for (let z of [-27, 2, 22]) tree(z === -27 ? -17.31 : -15.405, z, z === -27 ? 0.58 : 1.031, false)
 }

@@ -1,4 +1,5 @@
 import { terminalVenues, venueSheet } from './terminal-venues.js'
+import { townVenues, townPanel, townKeepsakes } from './town-days.js'
 import { photoWeather, photoSpots, replyText } from './postcards.js'
 import { lines, stage, views, lineOf, localZ, sightsOutside } from './express.js'
 import { blossoms, drinks, hasFlowers, coffeeInHand, roomName } from './visits.js'
@@ -176,6 +177,7 @@ function venue(s, icon) {
     p = s.pocket,
     flowers = hasFlowers(p),
     vase = p['vase' + r.id]
+  if (townVenues[r.kind]) return townPanel(s)
   if (r.kind === 'post') return postOffice(s, icon)
   const cafe = r.kind === 'cafe',
     home = r.kind === 'home'
@@ -233,6 +235,7 @@ function bag(s) {
   ${bagCount(p) ? goods.map((g, i) => (p.bag[i] ? `<div class="bagLine">${product(g)}<b>${g.name} × ${p.bag[i]}</b>${button('carry-' + i, '拿出')}${button('eat-' + i, g.drink ? '喝掉' : '吃掉')}</div>` : '')).join('') : '<p>在春日便利店结账后，就能带上喜欢的食物去散步。</p>'}
   ${p.postcard ? `<div class="bill"><b>${cardStatus[p.postcard.phase]}</b></div>${cardPaper(p.postcard)}` : ''}
   ${p.lastPostcard ? `<details><summary>上一张明信片与回信</summary>${cardPaper(p.lastPostcard)}</details>` : ''}
+  ${townKeepsakes(p)}
   ${p.receipt ? button('receipt', '查看上次的购物小票　→', 'textBtn') : ''}
   <div class="ticket">${t ? `<small>乘车纪念　No. ${num(p.rides)}</small><h2>${stations[t.from]}　→　${stations[t.to]}</h2>${stamp}${button('stub', '拿出纪念车票　→')}` : '<b>樱川线</b><p>坐电车到站后，留下一张纪念车票。</p>'}
   <div class="punches">${stations.map((v, i) => `<span class="${p.visited & (1 << i) ? 'punched' : ''}">${v}</span>`).join('')}</div></div>
@@ -255,7 +258,18 @@ export function outingUI(s, change, icon) {
     origin = platform(s),
     p = s.pocket
   const visible =
-    s.room || s.inside || trip || origin >= 0 || bagCount(p) || p.receipt || p.ticket || s.item
+    s.room ||
+    s.inside ||
+    trip ||
+    origin >= 0 ||
+    bagCount(p) ||
+    p.town.books ||
+    p.town.bath ||
+    p.town.bell ||
+    p.town.best != null ||
+    p.receipt ||
+    p.ticket ||
+    s.item
   const action = trip
     ? s.seat
       ? '起身'
@@ -322,6 +336,15 @@ export function outingUI(s, change, icon) {
           ...p.bag,
           p.sips,
           p.flowers,
+          p.town.books,
+          p.town.bath,
+          p.town.bell,
+          p.town.best,
+          s.outingGame?.page,
+          s.outingGame?.fog,
+          s.outingGame?.playing,
+          s.outingGame?.stop,
+          s.outingGame?.notes,
           p.postcard?.phase,
           p.postcard?.line,
           p.postcard?.spot,

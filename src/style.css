@@ -2162,3 +2162,182 @@ body[data-tasting] #notice {
   border-radius: 5px;
   font-family: serif;
 }
+
+/* Old town: four rooms, one pocket diary. */
+.townSheet h1 {
+  margin: 2px 0 16px;
+}
+.townJournal {
+  margin: 14px 0;
+  padding: 10px 15px;
+  border: 1px dashed #aa8467;
+  border-radius: 9px;
+  background: #faf1e1;
+  color: #784828;
+  font: 600 14px/1.8 serif;
+}
+.townJournal summary {
+  cursor: pointer;
+  padding: 5px 0;
+}
+.townShelf,
+.townKeys {
+  display: flex;
+  gap: 7px;
+  margin: 10px 0 16px;
+}
+.townShelf button,
+.townKeys button {
+  flex: 1;
+  min-height: 52px;
+  background: #f2e4ce;
+  border-radius: 7px;
+  font: 600 13px/1.5 system-ui;
+  padding: 6px 2px;
+  border: 1px solid transparent;
+  color: var(--accent);
+}
+.townShelf small {
+  display: block;
+}
+.townShelf .selected {
+  border-color: #966e4c;
+  background: #e9d4af;
+}
+.townLeaf {
+  font: 16px/1.9 serif;
+  border-left: 5px double #cfae7c;
+  padding: 16px 20px;
+  color: #574434;
+  background: repeating-linear-gradient(#f9edda 0 29px, #eadecb 29px 30px);
+}
+.townLeaf em {
+  display: block;
+  margin: 10px 0 0;
+  line-height: 1.65;
+  font-size: 13px;
+  color: #945635;
+}
+.townWindow {
+  display: block;
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  border: 5px solid #634436;
+  border-radius: 4px;
+  margin-bottom: 12px;
+}
+.townWindow svg {
+  width: 100%;
+  display: block;
+}
+.townWindow strong {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(111deg, #d9ececdb, #bbd6e1db 31px, #e2f2efed 85px);
+  backdrop-filter: blur(6px);
+  color: #305b69;
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+}
+.townGame {
+  color: #fff3b9;
+  background: repeating-linear-gradient(0deg, #201a39, #201a39 3px, #292045 3px, #292045 4px);
+  border-radius: 12px;
+  padding: 18px 17px 12px;
+  text-align: center;
+  margin-bottom: 12px;
+  font: 600 14px/1.5 monospace;
+}
+.townRail {
+  position: relative;
+  height: 60px;
+  margin: 8px 0;
+  background:
+    linear-gradient(90deg, transparent 45%, #46bfaf63 45% 55%, transparent 55%),
+    linear-gradient(0deg, transparent 13px, #67cdc7 13px 16px, transparent 16px);
+}
+.townRail:before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(50% - 1px);
+  width: 2px;
+  background: white;
+}
+.townCab {
+  position: absolute;
+  top: 8px;
+  transform: translateX(-50%);
+  font: normal 28px/1.1 sans-serif;
+  color: #ff6a65;
+  text-shadow: 0 0 10px #ff5d47;
+}
+.townCab.rolling {
+  animation: townDriving 1.8s linear infinite alternate;
+}
+@keyframes townDriving {
+  from {
+    left: 7%;
+  }
+  to {
+    left: 93%;
+  }
+}
+.townBoard {
+  background: #15463c;
+  color: #f1e9c4;
+  text-align: center;
+  border: 6px solid #936949;
+  padding: 16px;
+  font: 16px/1.45 serif;
+}
+.townBoard div {
+  display: flex;
+  justify-content: center;
+  gap: 9px;
+  margin-top: 10px;
+}
+.townBoard span {
+  border: 1px dashed #b0c7aa;
+  min-width: 32px;
+  padding: 3px;
+}
+.townBoard .on {
+  background: #ffe292;
+  color: #125944;
+}
+.townKeys button {
+  box-shadow: 0 4px 0 #b8a27e;
+  padding: 8px;
+  font-size: 16px;
+  background: #ffedc6;
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  #outing .townSheet {
+    padding: 10px 16px;
+  }
+  #outing .townSheet h1 {
+    margin: 0 0 8px;
+    font-size: 20px;
+  }
+  #outing .townSheet p {
+    margin: 6px 0;
+  }
+  .townSheet .textBtn {
+    padding: 8px 0;
+  }
+  .townGame {
+    padding: 10px 13px;
+    margin-bottom: 8px;
+  }
+  .townRail {
+    margin: 4px 0;
+  }
+  .townWindow svg {
+    max-height: 40dvh;
+    background: #634436;
+  }
+}

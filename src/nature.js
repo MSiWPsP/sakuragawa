@@ -503,7 +503,7 @@ export function petals() {
         float scale=flake.w*smoothstep(.34,1.34,length(diff))*(1.-smoothstep(12.,16.,length(diff.xz)))*smoothstep(.01,.28,elevation);
         if((p.x> -13.88&&p.x< -4.14&&p.z<6.91&&p.z>-.21&&p.y<4.19)||
            (abs(p.x-5.73)<1.42&&abs(p.z-trainZ)<10.57&&p.y<3.26))scale=0.;
-        ${rooms.map((r) => `if(abs(p.x-(${r.cx}))<${(r.d / 2).toFixed(3)}&&abs(p.z-(${r.z}.0))<${(r.w / 2).toFixed(3)}&&p.y<3.3)scale=0.;`).join('\n')}
+        ${rooms.map((r) => `if(abs(p.x-(${r.cx.toFixed(3)}))<${(r.d / 2).toFixed(3)}&&abs(p.z-(${r.z.toFixed(3)}))<${(r.w / 2).toFixed(3)}&&p.y<3.3)scale=0.;`).join('\n')}
         vec3 transformed=position*scale;
         transformed.xy=turn(turnRate)*transformed.xy;
         transformed.yz=turn(t*1.94)*transformed.yz;

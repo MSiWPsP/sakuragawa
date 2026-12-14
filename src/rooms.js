@@ -23,6 +23,8 @@ import {
   effects,
   clamp,
 } from './kit.js'
+import { townRooms } from './town-rooms.js'
+import { townVenues } from './town-days.js'
 import { bunch, mug } from './decor.js'
 import { resident } from './people.js'
 const cream = '#fff2d5',
@@ -426,11 +428,17 @@ export function buildRoom(r, w, d, yaw, h, col) {
     w,
     d,
     yaw,
-    x: r.cx + sin(yaw) * (front + (r.cx === 16.89 ? 2.164 : 3.326)),
+    // Keep new door landings between street trees and the shopfront.
+    x:
+      r.cx +
+      sin(yaw) *
+        (front +
+          (r.cx === 16.89 ? 2.164 : r.kind === 'school' ? 1.85 : townRooms[r.kind] ? 1.27 : 3.326)),
     pitch: 0.031,
   })
   const accent =
-    r.kind === 'post'
+    townVenues[r.kind]?.accent ??
+    (r.kind === 'post'
       ? '#913e41'
       : home
         ? '#384f66'
@@ -438,7 +446,7 @@ export function buildRoom(r, w, d, yaw, h, col) {
           ? '#4d7961'
           : r.alt
             ? '#336562'
-            : '#8e3c31'
+            : '#8e3c31')
   if (h > 3.4) box(0, (h + 2.96) / 2, 0, w, h - 2.96, d, col)
   block(0, 2.865, 0, w, 0.134, d, '#fae2b9')
   for (let i = -2; i <= 2; i++) block(0, 2.766, i * 1.341, w, 0.158, 0.135, wood)
@@ -487,7 +495,8 @@ export function buildRoom(r, w, d, yaw, h, col) {
     }),
   )
   const decor = moving(() => {
-    if (home) residence(r, back)
+    if (townRooms[r.kind]) townRooms[r.kind](r, back, { block, sign, pendant, framed, wallArt })
+    else if (home) residence(r, back)
     else if (flowers) florist(r, back)
     else if (r.kind === 'post') postalRoom(back)
     else cafe(r, back)

@@ -10,6 +10,10 @@ import { outingUI } from './outing-ui.js'
 const $ = (id) => document.getElementById(id)
 const cloud = '<path d="M17 16H6a4.5 4.5 0 0 1-.3-9A6.2 6.2 0 0 1 17.6 8a4 4 0 1 1-.6 8Z"/>'
 const icons = {
+  book: '<path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/>',
+  bath: '<path d="M2 13h20q-1 7-10 7T2 13zm5-3c2-3-2-4 0-7m5 7c2-3-2-4 0-7m5 7c2-3-2-4 0-7"/>',
+  music:
+    '<path d="M9 17V6l11-3v11M9 9l11-3"/><ellipse cx="6" cy="17" rx="3" ry="2.5"/><ellipse cx="17" cy="14" rx="3" ry="2.5"/>',
   cup: '<path d="M4 9h13v5a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6ZM17 9h2a3 3 0 0 1 0 6h-2M7 6q-2-2 0-4m6 4q-2-2 0-4"/>',
   home: '<path d="M2 11 12 3l10 8M5 10v11h14V10M10 21v-7h4v7"/>',
   bag: '<rect x="4" y="7" width="16" height="14" rx="3"/><path d="M9 9V6a3 3 0 0 1 6 0v3M8 15h8"/>',

@@ -1,4 +1,5 @@
 import { handItem, savePocket } from './journey.js'
+import { restoreDiary, townName, townVenues, townAction } from './town-days.js'
 import { audio } from './sound.js'
 import { takeCard, moveCard } from './postcards.js'
 
@@ -10,6 +11,10 @@ export const rooms = [
   [35.371, 30, 'florist', '日和花坊', '花の日和', '挑一束花带回家'],
   [16.89, -9, 'home', '青叶町屋', '青葉の家', '听音乐，布置鲜花'],
   [16.89, 21, 'post', '樱川邮局', '桜川郵便局', '拿一张免费的明信片，坐车去拍照'],
+  [-10.286, -23, 'books', '汐风旧书店', '汐風古書店', '翻翻夹着旧浴券和车票的书'],
+  [-10.286, -32, 'bath', '海岸汤', '海岸湯', '在足汤边坐下，擦开雾窗'],
+  [16.89, 39, 'arcade', '花见坂游戏厅', '花見坂遊戯場', '一键刹车，挑战精准停站'],
+  [-39, 18, 'school', '樱川小学校', '桜川小学校', '照着黑板弹放学曲'],
 ].map(([cx, z, kind, name, jp, tip], id) => ({
   cx,
   z,
@@ -19,12 +24,15 @@ export const rooms = [
   tip,
   id,
   alt: id >= 3,
-  icon: kind === 'cafe' ? 'cup' : kind === 'home' ? 'home' : kind === 'post' ? 'camera' : 'flower',
+  icon:
+    townVenues[kind]?.icon ??
+    (kind === 'cafe' ? 'cup' : kind === 'home' ? 'home' : kind === 'post' ? 'camera' : 'flower'),
 }))
 export function roomAt(x, z) {
   return rooms.find((r) => Math.abs(r.cx - x) < r.d / 2 && Math.abs(z - r.z) < r.w / 2)
 }
 export function roomName(s) {
+  if (townVenues[s.room?.kind]) return townName(s)
   if (s.room?.kind === 'post') return '明信片柜台'
   if (s.room?.kind === 'florist') return '搭配花束'
   if (s.room?.kind === 'cafe') return '查看菜单'
@@ -38,6 +46,7 @@ export function hasFlowers(p) {
 export function roomPrompt(s) {
   const r = s.room,
     z = (s.x - r.cx) * Math.sin(r.yaw)
+  if (townVenues[r.kind]) return { id: 'visit-town', name: townVenues[r.kind].label }
   if (r.kind === 'post')
     return z < -0.64
       ? { id: 'visit-darkroom', name: '暗房 · 冲印明信片' }
@@ -48,6 +57,7 @@ export function roomPrompt(s) {
   return { id: 'visit-stool', name: r.kind === 'home' ? '坐上榻榻米' : '坐在窗边' }
 }
 export function visitActions(s, panel, note, stop) {
+  restoreDiary(s.pocket)
   function choose(op) {
     const r = s.room,
       p = s.pocket
@@ -57,6 +67,10 @@ export function visitActions(s, panel, note, stop) {
       return
     }
     if (!r) return
+    if (townVenues[r.kind]) {
+      if (op === 'menu' && s.mode === 'walk') op = 'stool'
+      else return townAction(s, op, panel)
+    }
     if (r.kind === 'post') {
       if (op === 'post' || op === 'darkroom' || op === 'menu') return panel('venue')
       if (s.panel !== 'venue') return
