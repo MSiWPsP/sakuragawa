@@ -1,3 +1,4 @@
+import { aobaMap, atAoba, onAobaPath } from './aoba-walk.js'
 import { seawallReading, seawallCard } from './old-seawall.js'
 import { views, localZ, stage } from './express.js'
 import { stations } from './journey.js'
@@ -123,10 +124,10 @@ const skies = ['sun', 'sunset', 'moon']
 export function controls(game) {
   const { s, command, warp } = game
   document.querySelectorAll('[data-icon]').forEach((el) => (el.innerHTML = icon(el.dataset.icon)))
-  const townMap = mapArtwork()
+  const townMap = mapArtwork() + aobaMap
   $('miniLand').innerHTML = townMap
   $('land').innerHTML =
-    mapArtwork() +
+    townMap +
     '<text x="0" y="-44" font-size="2.57" text-anchor="middle" fill="#387480" letter-spacing="1.16">桜 川 湾</text>'
   $('pointer').innerHTML = $('you').innerHTML = pointer
   const places = [...sights, ...rooms]
@@ -262,6 +263,7 @@ export function controls(game) {
       'zone',
       (s.express ? stage(s.express.line, s.express.d) : s.region ? stations[s.region] : '') ||
         s.room?.name ||
+        (atAoba(s.x, s.z) ? '青叶村' : onAobaPath(s.x, s.z) ? '青叶村步道' : '') ||
         (s.z >= 47.28 && s.z <= 64.2 ? '花见坂展望休憩所' : '') ||
         (s.mode === 'ride'
           ? '樱川电车'
@@ -313,8 +315,10 @@ export function controls(game) {
     })
     const spin = 'rotate(' + ((-s.yaw * 180) / Math.PI).toFixed(2) + ')'
     change('spin', spin, (v) => $('pointer').setAttribute('transform', v))
-    if (s.panel === 'map')
+    if (s.panel === 'map') {
+      $('land').ownerSVGElement.setAttribute('viewBox', s.z > 68 ? '-47 40 95 93' : '-51 -51 102 119')
       $('you').setAttribute('transform', 'translate(' + s.x + ' ' + s.z + ') ' + spin + ' scale(.72)')
+    }
     const slip =
       s.fortune && s.t - s.fortuneTime < 5.4 && !s.photo && !s.hidden && s.toast === s.fortune
         ? s.fortune

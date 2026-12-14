@@ -1,3 +1,4 @@
+import { aobaGate } from './aoba-walk.js'
 import * as T from 'three'
 import { coastRadius, islands, lighthouse } from './bay.js'
 import { buildHarborTown } from './harbor-town.js'
@@ -992,6 +993,9 @@ const paddy = new T.MeshPhongMaterial({
 // world coordinates in the resident approach chunk so both directions see it.
 function aobaVillage() {
   const road = '#b7aa8a'
+  box(aobaGate.x, 0.056, 95.7, 3.58, 0.11, 14.0, road)
+  box(-18, 0.056, 105.1, 8.4, 0.11, 2.13, road)
+  box(-14.6, 0.056, 109, 1.62, 0.11, 7.2, road)
   box(-21.5, 0.058, 106.7, 3.28, 0.12, 31.2, road)
   box(-26.7, 0.067, 111.7, 11.06, 0.13, 2.88, road)
   cottage(-28, 96, pi / 2, seed(35091), 3.75)
@@ -1018,8 +1022,8 @@ function aobaVillage() {
       const x = k * (1.02 + (i % 5) * 0.37)
       box(x, 1.206, 1.55, 0.28, 0.19, 0.26, i % 3 ? '#b47b49' : '#939f4d')
     }
-    box(0, 2.72, 2.34, 4.02, 0.53, 0.12, green)
-    plane(0, 2.72, 2.409, 3.82, 0.45, label('青葉共同売店', green, cream, 8.49, { night: 1.05 }))
+    box(0, 2.68, 2.87, 4.02, 0.49, 0.08, green)
+    plane(0, 2.68, 2.915, 3.82, 0.43, label('青葉共同売店', green, cream, 8.49, { night: 1.05 }))
     box(0, 2.49, -0.24, 0.42, 0.27, 0.36, '#ffdfa6', lit)
     box(2.65, 0.32, 2.66, 0.56, 0.64, 0.4, red)
     box(2.65, 0.5, 2.879, 0.28, 0.035, 0.03, cream)
@@ -1060,6 +1064,18 @@ export function section(line, index) {
       }
     }
     props(line, a, rand, rotors)
+    if (line === 4 && index === 1) {
+      box(aobaGate.x, 0.028, 66.8, 3.98, 0.055, 43.8, '#cbbb99')
+      for (const k of [-1, 1]) {
+        const x = aobaGate.x + k * 2.07
+        box(x, 0.6, 67.4, 0.102, 0.105, 42.9, wood, detail)
+        for (let i = 0; i < 11; i++) {
+          const z = 46 + i * 4.29
+          box(x, 0.44, z, 0.125, 0.88, 0.12, wood, detail)
+          if (i % 3 === 1) box(x, 0.92, z, 0.17, 0.18, 0.17, '#ffe2ab', lit)
+        }
+      }
+    }
     if (line === 4 && index === 2) aobaVillage()
   })
   group.add(earth(line, index === 1 ? (line === 3 ? 39 : 51) : a, b))

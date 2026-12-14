@@ -1,3 +1,4 @@
+import { aobaGate } from './aoba-walk.js'
 import { cat } from './cats.js'
 import { buildHillWalk, hillHeight } from './hanamizaka.js'
 import { buildOldSeawall } from './old-seawall.js'
@@ -355,7 +356,8 @@ function townEdge() {
   at(44.081, 0, 3.59, -pi / 2, () => wall(88.421))
   // The back gardens end at the railway cutting, leaving the south line open.
   for (const [a, b] of [
-    [-44, -5],
+    [-44, aobaGate.x - aobaGate.w / 2],
+    [aobaGate.x + aobaGate.w / 2, -5],
     [16, 44],
   ])
     at((a + b) / 2, 0, 47.842, pi, () => wall(b - a))
@@ -370,6 +372,11 @@ function townEdge() {
     }
     for (const y of [0.38, 0.81]) box((a + b) / 2, y, 47.86, b - a, 0.12, 0.11, wood)
   }
+  at(aobaGate.x, 0, 46.9, pi, () => {
+    box(1.4, 1.03, 0, 0.12, 2.06, 0.14, wood)
+    box(0, 1.91, 0.03, 2.98, 0.43, 0.12, '#32655b')
+    plane(0, 1.91, 0.095, 2.82, 0.32, label('青葉村 歩道', '#32655b', cream, 8.8, { night: 0.94 }))
+  })
   // Different depths of treetops soften the edge of town.
   for (let k of [-1, 1]) {
     for (let j = 0; j < 21; j++) {

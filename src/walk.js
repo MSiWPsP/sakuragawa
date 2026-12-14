@@ -1,3 +1,4 @@
+import { aobaFits, atAoba, onAobaPath } from './aoba-walk.js'
 import { fieldRest } from './inaho-rest.js'
 import {
   expressService,
@@ -465,6 +466,9 @@ export function walk(screen, life) {
         s.speech = '喵～ 小猫蹭了蹭你的手心'
         note(s.speech, 2.57)
         break
+      case 'aoba-note':
+        note(s.rain > 0.18 ? '黑板上写着：湿雨伞请靠左，热茶在里手。' : '黑板上写着：新茶到货，走田边步道回镇。', 4)
+        break
       case 'field-rest':
         s.sea = [s.x, s.z, s.yaw, s.pitch]
         s.x = fieldRest.x
@@ -519,6 +523,7 @@ export function walk(screen, life) {
   }
   function fits(x, z) {
     if (s.region) return regionalFits(s, x, z)
+    if (z >= 47.345 && (atAoba(x, z) || onAobaPath(x, z))) return aobaFits(x, z)
     if (x < -43.24 || x > 43.28 || z < -39.876 || (z > 47.345 && !inHillWalk(x, z))) return false
     if (x > -31.336 && x < -22.679 && !bridges.some((b) => Math.abs(z - b) < 1.637)) return false
     for (const a of obstacles)
@@ -718,6 +723,7 @@ export function walk(screen, life) {
         if (s.z < -34) visit(5)
         if (s.x < -22.21 && s.x > -31.68) visit(3)
         if (near?.id.startsWith('rail')) visit(2)
+        if (Math.hypot(s.x + 15.4, s.z - 110.55) < 1.4) s.near = { id: 'aoba-note', name: '读共同卖店的小黑板' }
       }
     }
     const head =
@@ -1096,7 +1102,7 @@ export function describe(s, renderer) {
     inside: s.inside,
     region: s.region,
     express: s.express ? { ...s.express, landmark: stage(s.express.line, s.express.d) } : null,
-    area: s.region ? destinations[s.region] : s.room?.name || sights[s.zone].name,
+    area: s.region ? destinations[s.region] : atAoba(s.x, s.z) ? '青叶村' : s.room?.name || sights[s.zone].name,
     terminalVenue: s.terminalVenue?.name,
     local: s.region ? [s.x, localZ(s)].map((x) => +x.toFixed(2)) : undefined,
     room: s.room?.name,
