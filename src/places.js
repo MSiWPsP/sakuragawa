@@ -2,6 +2,7 @@ import { cat } from './cats.js'
 import { buildHillWalk, hillHeight } from './hanamizaka.js'
 import { buildOldSeawall } from './old-seawall.js'
 import { buildRiverWalk } from './riverwalk.js'
+import { buildTrailBoard } from './trail-guides.js'
 import { riverStone } from './water.js'
 import {
   moving,
@@ -448,6 +449,7 @@ export function places() {
   buildHillWalk()
   buildOldSeawall()
   buildRiverWalk()
+  buildTrailBoard(0)
   shrine()
   canal()
   shore()

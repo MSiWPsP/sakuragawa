@@ -356,6 +356,7 @@ export function walk(screen, life) {
       note(views[s.express.view], 1.3)
       return
     }
+    if (s.near?.id === 'trail-guide') return command('trail-guide')
     if (s.near?.id === 'return') return express.start(s.region)
     if (s.near?.id === 'town-venue' && s.terminalVenue) {
       s.townAction = ''
@@ -740,6 +741,7 @@ export function walk(screen, life) {
   }
   let save = () => {}
   function command(id) {
+    if (id === 'trail-guide' && !s.express && s.mode === 'walk') return panel('trail-guide')
     if (id.startsWith('town-')) {
       const action = id.slice(5)
       if (s.panel !== 'town-venue' || !s.terminalVenue) return

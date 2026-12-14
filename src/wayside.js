@@ -2,6 +2,7 @@ import * as T from 'three'
 import { coastRadius, islands, lighthouse } from './bay.js'
 import { buildHarborTown } from './harbor-town.js'
 import { buildInahoTown } from './inaho-town.js'
+import { buildTrailBoard } from './trail-guides.js'
 import { bankDistance, riverCenter, riverWidth } from './route-landform.js'
 import {
   triangle,
@@ -164,6 +165,7 @@ function gate(x, z, yaw) {
 }
 function station(line, rotors) {
   const i = lines[line]
+  buildTrailBoard(line)
   box(9.55, 0.058, 0, 3.93, 0.14, 22, '#d5c6b0')
   box(7.96, 0.141, 0, 0.31, 0.033, 22, '#ffb533')
   box(9.67, 3.71, 0, 4.7, 0.185, 21.4, steel, solids, 0, 0, -0.08)

@@ -3,6 +3,7 @@ import { audio } from './sound.js'
 import { recordRide, stations, stops } from './journey.js'
 import { venueFits } from './terminal-venues.js'
 import { inahoFits } from './inaho-town.js'
+import { stationGuideNear, stationGuideFits } from './trail-guides.js'
 
 export const length = 1080
 export const lines = {
@@ -100,6 +101,7 @@ export function ground(s, x, z) {
 }
 export function regionalFits(s, x, z) {
   const t = z - stationZ(s.region)
+  if (!stationGuideFits(s.region, x, t)) return false
   if (
     x < (s.region === 3 ? -38 : -42) ||
     x > (s.region === 3 ? 46 : 41) ||
@@ -121,6 +123,7 @@ export function regionalFits(s, x, z) {
 }
 export function regionalPrompt(s) {
   const t = localZ(s)
+  if (stationGuideNear(s.region, s.x, t)) return { id: 'trail-guide', name: '看车站散步指南' }
   if (s.x > 7.5 && Math.hypot(s.x - 9.6, Math.max(0, Math.abs(t) - 5)) < 5)
     return { id: 'return', name: '乘车返回樱川町' }
   const item = sightsOutside[s.region].find(([x, z]) => Math.hypot(x - s.x, t - z) < 4)

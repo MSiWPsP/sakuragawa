@@ -1,4 +1,5 @@
 import { terminalVenues, venueSheet } from './terminal-venues.js'
+import { trailGuide } from './trail-guides.js'
 import { townVenues, townPanel, townKeepsakes } from './town-days.js'
 import { photoWeather, photoSpots, replyText } from './postcards.js'
 import { lines, stage, views, lineOf, localZ, sightsOutside } from './express.js'
@@ -106,7 +107,7 @@ function railMap(s) {
  ${[...sightsOutside[i], ...terminalVenues[i].map((v) => [v.x, v.z, v.name]), [9, 0, stations[i] + '站']].map(([x, z, n]) => `<circle cx="${x}" cy="${z}" r="1.6" fill="${l.tint}"/><text x="${x}" y="${z - 3}" font-size="3.3" text-anchor="middle" stroke="#fff9e9" stroke-width=".86" paint-order="stroke" fill="#17374b" font-weight="700">${n}</text>`).join('')}
  <g id="awayFriends"></g><g transform="translate(${s.x} ${localZ(s)}) rotate(${(-s.yaw * 180) / Math.PI})"><path d="M0 -3L-2 2L0 1L2 2Z" fill="#e24560" stroke="white" stroke-width=".55"/></g></svg>`
   return `${e ? art : ''}<div class="pad" style="--accent:${l.tint}"><small>${l.code}　/　${l.latin}</small><h1>${e ? stations[s.trip.from] + ' → ' + stations[s.trip.to] : stations[i] + ' · 散策'}</h1>
- ${e ? `<div class="trackList">${l.stages.map(([at, n]) => `<span class="${stage(i, e.d) === n ? 'here' : ''}">${n}</span>`).join('')}</div><p>按 E 在左右车窗、前方展望和车内切换。按 Q 入座，按 P 拍照。推摇杆或按方向键可以离开观景位。</p>${wide('close', '继续观景')}${button('guided', '自动选择观景位置', 'textBtn')}${button('fast-arrive', '跳过沿途风景，直接到站', 'textBtn')}` : `${map}<p>${terminalVenues[i].length ? '沿虚线绕一圈，两处平交道口都可过轨。带屋名的建筑可以步行进入。' : '沿路散步，靠近地标时可取景拍照。'}返回站台乘坐观光电车。</p>${s.near?.id === 'return' ? wide('express' + i, '乘车返回樱川町　→') : wide('platform', '前往站台　→')}${button('home', '快速返回樱川町', 'textBtn')}`}</div>`
+ ${e ? `<div class="trackList">${l.stages.map(([at, n]) => `<span class="${stage(i, e.d) === n ? 'here' : ''}">${n}</span>`).join('')}</div><p>按 E 在左右车窗、前方展望和车内切换。按 Q 入座，按 P 拍照。推摇杆或按方向键可以离开观景位。</p>${wide('close', '继续观景')}${button('guided', '自动选择观景位置', 'textBtn')}${button('fast-arrive', '跳过沿途风景，直接到站', 'textBtn')}` : `${map}<p>${terminalVenues[i].length ? '沿虚线绕一圈，两处平交道口都可过轨。带屋名的建筑可以步行进入。' : '沿路散步，靠近地标时可取景拍照。'}返回站台乘坐观光电车。</p>${button('trail-guide', '散步指南　→', 'textBtn')}${s.near?.id === 'return' ? wide('express' + i, '乘车返回樱川町　→') : wide('platform', '前往站台　→')}${button('home', '快速返回樱川町', 'textBtn')}`}</div>`
 }
 function terminalVisit(s, icon) {
   const v = s.terminalVenue
@@ -254,6 +255,7 @@ export function outingUI(s, change, icon) {
     'venue',
     'railmap',
     'town-venue',
+    'trail-guide',
   ].includes(s.panel)
   const trip = s.mode === 'ride',
     origin = platform(s),
@@ -368,19 +370,21 @@ export function outingUI(s, change, icon) {
       el.dataset.page = s.panel
       el.innerHTML =
         `<button data-do="close" class="close" aria-label="关闭">${icon('x')}</button>` +
-        (s.panel === 'railmap'
-          ? railMap(s)
-          : s.panel === 'town-venue'
-            ? terminalVisit(s, icon)
-            : s.panel === 'venue'
-              ? venue(s, icon)
-              : s.panel === 'shop'
-                ? storeFront(s)
-                : s.panel === 'pass'
-                  ? route(s)
-                  : s.panel === 'pocket'
-                    ? bag(s)
-                    : receipt(s))
+        (s.panel === 'trail-guide'
+          ? trailGuide(s)
+          : s.panel === 'railmap'
+            ? railMap(s)
+            : s.panel === 'town-venue'
+              ? terminalVisit(s, icon)
+              : s.panel === 'venue'
+                ? venue(s, icon)
+                : s.panel === 'shop'
+                  ? storeFront(s)
+                  : s.panel === 'pass'
+                    ? route(s)
+                    : s.panel === 'pocket'
+                      ? bag(s)
+                      : receipt(s))
       el.scrollTop = top
     },
   )

@@ -2341,3 +2341,9 @@ body[data-tasting] #notice {
     background: #634436;
   }
 }
+
+.trailMapLink { display: block; min-height: 44px; padding: 6px 13px; text-align: left; color: #34615c; }
+.trailGuide ol { padding: 0 0 4px 24px; margin: 12px 0; }
+.trailGuide li { margin-bottom: 8px; padding: 8px 10px; border-radius: 9px; background: #eeeae1; }
+.trailGuide li p { margin: 3px 0; }
+@media (max-height: 480px) { .trailGuide li { padding: 5px 8px; } }
