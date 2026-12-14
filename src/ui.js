@@ -81,6 +81,10 @@ function mapArtwork() {
       '"/>'
   }
   r(-31, -43, 8, 95, '#8ac4cc')
+  r(15.4, 56.2, 23.6, 8, '#c89e75', 1)
+  for (const x of [21.2, 33.1]) r(x - 1.5, 47, 3, 9.2, '#fffcf1')
+  svg +=
+    '<text x="27.2" y="63.5" font-size="2.15" text-anchor="middle" fill="#4a3a32">花見坂 展望休憩所</text>'
   for (let x of [-33.83, -19.45, 0, 10, 26, 35]) r(x - 1.9, -40.8, 3.8, 88, '#fffcf1')
   r(-3.14, -41, 6.28, 89, '#fffcf1')
   for (let z of [-38, -16.5, 12, 35, 45]) r(-43.85, z - 1.98, 87, 3.96, '#fffcf1')
@@ -250,6 +254,7 @@ export function controls(game) {
       'zone',
       (s.express ? stage(s.express.line, s.express.d) : s.region ? stations[s.region] : '') ||
         s.room?.name ||
+        (s.z >= 47.28 && s.z <= 64.2 ? '花见坂展望休憩所' : '') ||
         (s.mode === 'ride'
           ? '樱川电车'
           : s.inside

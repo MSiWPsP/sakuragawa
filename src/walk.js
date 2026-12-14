@@ -16,6 +16,7 @@ import { updateShelter } from './shelter.js'
 import { climate, setMinute, forecast, tickClimate, climateState, weatherNames } from './climate.js'
 import { obstacles, interactions, TAU, sin, cos, clamp, mix } from './kit.js'
 import { moveCard } from './postcards.js'
+import { inHillWalk, hillTile, hillStep } from './hanamizaka.js'
 import { stops, railX } from './rail.js'
 import { heightAt, bridges } from './places.js'
 import { audio } from './sound.js'
@@ -152,6 +153,8 @@ export function walk(screen, life) {
     lean: 0,
     moved: false,
     sea: null,
+    hillTile: -1,
+    hillSequence: 0,
     toast: '',
     until: 0,
     inside: false,
@@ -403,7 +406,7 @@ export function walk(screen, life) {
       note(s.speech, 3.35)
       return
     }
-    audio.cue(a.id)
+    if (!a.id.startsWith('hill-')) audio.cue(a.id)
     switch (a.id) {
       case 'fortune':
         s.fortuneTime = s.t
@@ -457,6 +460,25 @@ export function walk(screen, life) {
         s.yaw = 0
         s.pitch = -0.074
         break
+      case 'hill-clock': {
+        const next = s.rail.i + (s.rail.travel ? s.rail.dir : 0)
+        note(
+          s.rail.i === 2 && !s.rail.travel
+            ? '花见坂正在停靠，想乘车请沿坡道下去。'
+            : '下一站：' + destinations[next] + '。沿坡道回站前约半分钟。',
+          3.4,
+        )
+        break
+      }
+      case 'hill-seat':
+        s.sea = [s.x, s.z, s.yaw, s.pitch]
+        s.x = 19.24
+        s.z = 60.7
+        s.yaw = 0.47
+        s.pitch = -0.092
+        s.mode = 'sit'
+        stop()
+        break
       case 'sea':
         s.sea = [s.x, s.z, s.yaw, s.pitch]
         s.x = a.x
@@ -470,7 +492,7 @@ export function walk(screen, life) {
   }
   function fits(x, z) {
     if (s.region) return regionalFits(s, x, z)
-    if (x < -43.24 || x > 43.28 || z < -39.876 || z > 47.345) return false
+    if (x < -43.24 || x > 43.28 || z < -39.876 || (z > 47.345 && !inHillWalk(x, z))) return false
     if (x > -31.336 && x < -22.679 && !bridges.some((b) => Math.abs(z - b) < 1.637)) return false
     for (const a of obstacles)
       if (Math.abs(x - a.x) < a.w + 0.231 && Math.abs(z - a.z) < a.d + 0.231) return false
@@ -640,6 +662,16 @@ export function walk(screen, life) {
           }
         }
         s.near = room ? roomPrompt(s) : shelf(s, life.prompt(s, near))
+        const beat = hillStep(s, hillTile(s.x, s.z))
+        if (beat) {
+          audio.cue('key' + beat.note)
+          if (beat.complete) {
+            s.pocket.hillTune = true
+            savePocket(s)
+            audio.cue('schoolBell')
+            note('沿着砖走，居然是放学曲。', 3.2)
+          } else if (s.hillSequence === 1) note('听到了吗？顺着四块彩砖绕一圈。', 2.2)
+        }
         if (s.near?.id === 'checkout' && s.toast === s.tillHint) s.until = 0
         let dist = Infinity
         for (let [i, p] of sights.entries()) {
@@ -1036,6 +1068,8 @@ export function describe(s, renderer) {
     terminalVenue: s.terminalVenue?.name,
     local: s.region ? [s.x, localZ(s)].map((x) => +x.toFixed(2)) : undefined,
     room: s.room?.name,
+    hill:
+      s.z >= 47.28 && !s.region && !s.express ? { tile: s.hillTile, played: s.hillSequence } : undefined,
     open: s.room?.open,
     lan: s.networkState,
     sky: s.target,

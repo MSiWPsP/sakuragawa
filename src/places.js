@@ -1,4 +1,5 @@
 import { cat } from './cats.js'
+import { buildHillWalk, hillHeight } from './hanamizaka.js'
 import { riverStone } from './water.js'
 import {
   moving,
@@ -144,6 +145,7 @@ function shrine() {
   })
 }
 export function heightAt(x, z) {
+  if (z > 47.28) return hillHeight(x, z)
   if (x > -32 && x < -22 && bridges.some((b) => Math.abs(z - b) < 1.94))
     return 0.6 * (1 - ((x + 27) / 5) ** 2) + 0.039
   if (x > 7.72 && x < 11.02 && [-28, -2, 34].some((b) => Math.abs(z - b) < 7)) return 0.112
@@ -441,6 +443,7 @@ function post(x, z) {
   })
 }
 export function places() {
+  buildHillWalk()
   shrine()
   canal()
   shore()

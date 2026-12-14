@@ -234,6 +234,7 @@ function bag(s) {
   ${hasFlowers(p) ? `<div class="bagLine"><b>${blossoms[p.flowers]} · 花束</b>${button('visit-bouquet', '拿出')}</div>` : ''}
   ${bagCount(p) ? goods.map((g, i) => (p.bag[i] ? `<div class="bagLine">${product(g)}<b>${g.name} × ${p.bag[i]}</b>${button('carry-' + i, '拿出')}${button('eat-' + i, g.drink ? '喝掉' : '吃掉')}</div>` : '')).join('') : '<p>在春日便利店结账后，就能带上喜欢的食物去散步。</p>'}
   ${p.postcard ? `<div class="bill"><b>${cardStatus[p.postcard.phase]}</b></div>${cardPaper(p.postcard)}` : ''}
+  ${p.hillTune === true ? '<div class="bagLine"><b>花见坂的四块彩砖 · 放学曲</b></div>' : ''}
   ${p.lastPostcard ? `<details><summary>上一张明信片与回信</summary>${cardPaper(p.lastPostcard)}</details>` : ''}
   ${townKeepsakes(p)}
   ${p.receipt ? button('receipt', '查看上次的购物小票　→', 'textBtn') : ''}
@@ -335,6 +336,7 @@ export function outingUI(s, change, icon) {
           p.rides,
           ...p.bag,
           p.sips,
+          p.hillTune,
           p.flowers,
           p.town.books,
           p.town.bath,
