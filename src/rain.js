@@ -222,7 +222,12 @@ export function rainfall(camera) {
         rooms
           .slice(0, 6)
           .forEach((v, i) =>
-            u.terminalRoofs.value[i].set(v.x, stationZ(roofLine) + v.z, v.d / 2, v.w / 2),
+            u.terminalRoofs.value[i].set(
+              v.x,
+              stationZ(roofLine) + v.z,
+              (v.door === 'north' || v.door === 'south' ? v.w : v.d) / 2,
+              (v.door === 'north' || v.door === 'south' ? v.d : v.w) / 2,
+            ),
           )
         lastRoofLine = roofLine
       }

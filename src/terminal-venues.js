@@ -1,7 +1,9 @@
 import { harborVenues } from './harbor-town.js'
+import { inahoVenues, inahoRoomAt } from './inaho-town.js'
 
-export const terminalVenues = { 3: harborVenues, 4: [] }
+export const terminalVenues = { 3: harborVenues, 4: inahoVenues }
 export function venueAt(line, x, z) {
+  if (line === 4) return inahoRoomAt(x, z)
   return terminalVenues[line]?.find(
     (v) => Math.abs(x - v.x) < v.d / 2 - 0.13 && Math.abs(z - v.z) < v.w / 2 - 0.13,
   )
@@ -56,5 +58,53 @@ export function venueSheet(v, action, state) {
             : '',
     }
   }
+  if (v.kind === 'mill')
+    return {
+      story: '门外的水渠接进木槽，屋里还能看见石臼与米俵。',
+      buttons: [
+        ['mill', '扳动水闸'],
+        ['rice', '接一捧新米'],
+      ],
+      result:
+        action === 'mill'
+          ? state.millGate
+            ? '水闸抬起。出去时留意东面，木轮会转得更快。'
+            : '水闸回落，木轮又慢了下来。'
+          : action === 'rice'
+            ? '手里是温热的新米，闻着有一点谷壳的清香。'
+            : '',
+    }
+  if (v.kind === 'radio')
+    return {
+      story: '墙上一张纸条：长途天气问海边，短时阵雨看西山。收音机还停在 83.5。',
+      buttons: [
+        ['field', '调到花田频道'],
+        ['school', '播放放学铃'],
+      ],
+      result:
+        action === 'field'
+          ? state.rain > 0.1
+            ? '田埂路湿，回站走北道口，檐下有干长椅。'
+            : '今天风向西。去风车丘，从田埂上看得最清楚。'
+          : action === 'school'
+            ? '四个音顺着田埂散开。窗边还放着一把放学没人领的伞。'
+            : '',
+    }
+  if (v.kind === 'hall')
+    return {
+      story: '地炉边铺着草席，窗格外是稻荷鸟居。这里不卖吃的，来客可以自己捏。',
+      buttons: [
+        ['onigiri', '捏一个盐饭团'],
+        ['windbell', '听檐下的风铃'],
+      ],
+      result:
+        action === 'onigiri'
+          ? state.townRice
+            ? '用刚才接的新米捏了一个。里面还留着碾米房的热气。'
+            : '一小撮盐，捏三下。刚好一口吃完。'
+          : action === 'windbell'
+            ? '风绕过鸟居，再轻敲两次檐铃。'
+            : '',
+    }
   return { story: v.subtitle, buttons: [], result: '' }
 }

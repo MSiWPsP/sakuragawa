@@ -100,7 +100,7 @@ function railMap(s) {
   const map = `<svg class="regionMap" viewBox="-48 -53 98 106"><rect x="-47" y="-46" width="94" height="92" fill="#bfd5a0"/>
  <path d="M-16 -48V48M-46 -16H45M-46 16H45" stroke="#fff4d5" stroke-width="4"/>
  ${i === 3 ? '<path d="M-32 -47V47" stroke="#f2dbac" stroke-width="19"/><path d="M-42 -47V47" stroke="#6db8ce" stroke-width="12"/>' : '<path d="M-27 -44V-21M-27 -11V11" stroke="#e7ae37" stroke-width="11"/>'}
- ${terminalVenues[i].length ? `<path d="${i === 3 ? 'M14 -16V16H-13V-16Z' : 'M21 -16V16H-17V-16Z'}" fill="none" stroke="#805244" stroke-width="1.05" stroke-dasharray="2 2"/>` : ''}
+ ${terminalVenues[i].length ? `<path d="${i === 3 ? 'M14 -16V16H-13V-16Z' : 'M9.14 -16V16H-17V-16ZM9.14 -16H21V-23M-17 -6H-10M-9 16V24'}" fill="none" stroke="#805244" stroke-width="1.05" stroke-dasharray="2 2"/>` : ''}
  <path d="M5.73 -48V48" stroke="#695b50" stroke-width="2.6"/><path d="M5.73 -48V48" stroke="#eee" stroke-width="1.3" stroke-dasharray="1 1"/>
  ${[...sightsOutside[i], ...terminalVenues[i].map((v) => [v.x, v.z, v.name]), [9, 0, stations[i] + '站']].map(([x, z, n]) => `<circle cx="${x}" cy="${z}" r="1.6" fill="${l.tint}"/><text x="${x}" y="${z - 3}" font-size="3.3" text-anchor="middle" stroke="#fff9e9" stroke-width=".86" paint-order="stroke" fill="#17374b" font-weight="700">${n}</text>`).join('')}
  <g id="awayFriends"></g><g transform="translate(${s.x} ${localZ(s)}) rotate(${(-s.yaw * 180) / Math.PI})"><path d="M0 -3L-2 2L0 1L2 2Z" fill="#e24560" stroke="white" stroke-width=".55"/></g></svg>`

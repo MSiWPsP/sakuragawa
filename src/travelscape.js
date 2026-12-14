@@ -205,7 +205,13 @@ export function landscapes(town) {
     animateGrass(s.t)
     for (const [index, part] of parts) {
       if (part.grass) part.grass.visible = Math.abs(index * 45 + 22.5 - d) < 122
-      for (const rotor of part.rotors) rotor.rotation.x = s.t * 0.55 + rotor.position.z
+      for (const rotor of part.rotors) {
+        if (rotor.userData.inahoMill) {
+          const lastFrame = rotor.userData.lastTurn ?? s.t
+          rotor.rotation.x += Math.min(0.25, s.t - lastFrame) * (s.millGate ? 1.02 : 0.18)
+          rotor.userData.lastTurn = s.t
+        } else rotor.rotation.x = s.t * 0.55 + rotor.position.z
+      }
     }
     rural(s, d)
   }

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { coastRadius, islands, lighthouse } from './bay.js'
 import { buildHarborTown } from './harbor-town.js'
+import { buildInahoTown } from './inaho-town.js'
 import { bankDistance, riverCenter, riverWidth } from './route-landform.js'
 import {
   triangle,
@@ -161,7 +162,7 @@ function gate(x, z, yaw) {
     box(0, 5.04, 0, 0.52, 1.12, 0.34, '#ae752f')
   })
 }
-function station(line) {
+function station(line, rotors) {
   const i = lines[line]
   box(9.55, 0.058, 0, 3.93, 0.14, 22, '#d5c6b0')
   box(7.96, 0.141, 0, 0.31, 0.033, 22, '#ffb533')
@@ -232,7 +233,7 @@ function station(line) {
       box(-30, -0.449, z + 1.12, 2.12, 0.07, 0.89, cream)
     }
   } else {
-    cottage(21, -23, -pi / 2, seed(3))
+    buildInahoTown(rotors)
     gate(-25, 24, pi / 2)
     for (let j = -3; j <= 3; j++) tree(-33, 0, j * 11, 6.5 + cos(j), j > 0)
     for (let k of [-1, 1]) box(-3, 0.011, 16 * k, 70, 0.024, 4.2, '#d2b982')
@@ -974,7 +975,7 @@ function props(line, a, rand, rotors) {
     }
   }
   if (a === 1080) {
-    at(0, 0, Z(line, 1080), 0, () => station(line))
+    at(0, 0, Z(line, 1080), 0, () => station(line, rotors))
     if (!sea) windmill(26, 0, Z(line, 1080) + 19, 21, rotors)
   }
 }

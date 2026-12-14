@@ -175,6 +175,7 @@ export const audio = {
       return
     }
     const tune = {
+      'school-bell': [659, 523, 587, 392],
       shop: [740, 988, 1110, 988, 740, 880],
       rail: [587, 784, 880, 1174],
       reveal: [523, 659, 784, 988, 1175, 1568],

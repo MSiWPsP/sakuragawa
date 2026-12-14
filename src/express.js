@@ -2,6 +2,7 @@ import { clamp, pi, mix } from './kit.js'
 import { audio } from './sound.js'
 import { recordRide, stations, stops } from './journey.js'
 import { venueFits } from './terminal-venues.js'
+import { inahoFits } from './inaho-town.js'
 
 export const length = 1080
 export const lines = {
@@ -114,7 +115,7 @@ export function regionalFits(s, x, z) {
     if (!venueFits(s.region, x, t)) return false
   } else {
     if (Math.hypot(x - 26, t - 19) < 2.4) return false
-    if (x > 16 && x < 26 && Math.abs(t + 23) < 4.5) return false
+    if (!inahoFits(x, t)) return false
   }
   return true
 }

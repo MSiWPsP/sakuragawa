@@ -690,7 +690,14 @@ export function walk(screen, life) {
       if (!venueSheet(s.terminalVenue, '', s).buttons.some(([key]) => key === action)) return
       s.townAction = action
       if (action === 'gate' || action === 'mill') s.millGate = !s.millGate
-      audio.cue(action === 'bell' ? 'harbor-bell' : 'pick')
+      if (action === 'rice') s.townRice = true
+      audio.cue(
+        action === 'bell' || action === 'windbell'
+          ? 'harbor-bell'
+          : action === 'school'
+            ? 'school-bell'
+            : 'pick',
+      )
       return
     }
     if (id.startsWith('visit-')) return venue(id.slice(6))
@@ -862,7 +869,7 @@ export function walk(screen, life) {
       return
     }
     if (k === 'KeyQ') {
-      if (['pass', 'shop', 'venue', 'railmap'].includes(s.panel)) panel()
+      if (['pass', 'shop', 'venue', 'railmap', 'town-venue'].includes(s.panel)) panel()
       else secondary()
       return
     }
