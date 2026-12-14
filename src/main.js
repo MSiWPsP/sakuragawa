@@ -11,7 +11,8 @@ import { atmosphere, sun, reflect } from './sky.js'
 import { plantCrowns } from './sakura.js'
 import { street } from './street.js'
 import { lightingPipeline, bakeLamplight } from './light.js'
-import { petals, scatter, gulls, trees } from './nature.js'
+import { gulls } from './gulls.js'
+import { petals, scatter, trees } from './nature.js'
 import { places } from './places.js'
 import { lots } from './houses.js'
 import { store } from './store.js'
@@ -54,10 +55,10 @@ function start() {
     interior = cabin()
   for (let car of [tram, interior]) car.traverse((mesh) => (mesh.castShadow = false))
   const folk = scene.children.length
-  const flakes = petals(),
-    flock = gulls()
+  const flakes = petals()
   const life = townLife()
   town.add(...scene.children.slice(folk))
+  const flock = gulls()
   const rain = rainfall(camera),
     player = firstPerson()
   const lighting = lightingPipeline(renderer, camera, crowns),

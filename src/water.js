@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { shoals } from './bay.js'
 import { sin, cos, TAU, smallDevice, clamp } from './kit.js'
 
 // Bake a repeating ripple field, light caustics and foam breakup into four
@@ -73,6 +74,11 @@ export function waterGrid(w, d) {
   for (let i = 0; i < p.count; i++) {
     const x = (p.getX(i) * 2) / w,
       t = p.getY(i) / d + 0.5
+    if (d > 600) {
+      const u = t * 2 - 1
+      p.setXY(i, x * (78 + (w / 2 - 78) * x ** 6), u * (49 + (d / 2 - 49) * u ** 6))
+      continue
+    }
     p.setXY(i, x * (61 + (w / 2 - 61) * x ** 8), d * (t * 0.21 + 0.79 * t ** 3 - 0.5))
   }
   return g
@@ -83,19 +89,38 @@ export function surface(uniforms) {
     uniforms: {
       ...uniforms,
       ripple: { value: ripples() },
+      shelf: { value: shoals() },
       eddies: { value: eddies },
       shadowTex: { value: null },
       fromWorld: { value: new T.Matrix4() },
     },
     vertexShader: `
-   uniform float time,rainfall;
+   uniform float time,rainfall,bay;
+   uniform mat4 coastFrame;
+   varying vec2 chart;
+   varying float swell;
    varying vec3 pos;
    varying vec2 slope;
    void main(){
     pos=(modelMatrix*vec4(position,1.)).xyz;
     slope=vec2(0.);
     float offshore=pos.z< -1024.?max(.01,-40.5-pos.x):-41.-pos.z;
-    if(offshore>0.){
+    chart=(coastFrame*vec4(pos,1.)).xz;
+    swell=0.;
+    if(bay>.001){
+      // The ocean stays in railway coordinates as the carriage turns.
+      vec3 phase=vec3(dot(chart,vec2(.43,.16))-time*1.65,
+                      dot(chart,vec2(-.19,.39))-time*1.35,
+                      dot(chart,vec2(.86,-.31))-time*2.28);
+      vec3 amp=vec3(.144,.108,.043)*bay*(1.+.57*rainfall);
+      float depth=clamp((-40.5-chart.x)*.24,0.,1.);
+      amp*=mix(1.,depth,smoothstep(1005.,1044.,-chart.y));
+      swell=dot(amp,sin(phase));
+      pos.y+=swell;
+      vec3 c=amp*cos(phase);
+      vec2 gradient=-vec2(dot(c,vec3(.43,-.19,.86)),dot(c,vec3(.16,.39,-.31)));
+      slope=gradient*mat2(coastFrame[0].xz,coastFrame[2].xz);
+    }else if(offshore>0.){
       float amp=smoothstep(0.,2.4,offshore)*(1.-smoothstep(43.,90.,offshore))*(1.+.55*rainfall);
       vec3 w=vec3(dot(pos.xz,vec2(.28,1.31))-1.76*time,
                   dot(pos.xz,vec2(-.54,2.24))-2.13*time,
@@ -110,7 +135,10 @@ export function surface(uniforms) {
     fragmentShader: `
   #include <packing>
   uniform float time,night,cover,rainfall,solar,flash,reflectionWeight;
-  uniform sampler2D ripple,eddies,reflected,shadowTex;
+  uniform sampler2D ripple,eddies,reflected,shadowTex,shelf;
+  uniform float bay;
+  varying vec2 chart;
+  varying float swell;
   uniform mat4 reflectedVP,fromWorld;
   uniform vec3 sea,deep,haze,high,sun,moon,wash;
   varying vec3 pos;
@@ -127,19 +155,27 @@ export function surface(uniforms) {
     return s;
   }
   void main(){
-   vec2 p=pos.xz;
+   vec2 p=mix(pos.xz,chart,bay);
    vec3 eye=normalize(cameraPosition-pos);
    float d=length(cameraPosition-pos);
    float off=p.y< -1024.?max(.01,-40.5-p.x):p.y>300.?12.:-41.-p.y;
+   if(bay>.001)off=mix(65.,max(.01,-40.5-p.x),smoothstep(1010.,1050.,-p.y));
    float canal=(1.-smoothstep(0.,2.5,off))*(1.-smoothstep(4.05,4.65,abs(p.x+27.)));
    float bank=max(0.,4.-abs(p.x+27.));
    vec3 rock=texture2D(eddies,(p+vec2(31.,41.))/vec2(8.,102.)).rgb*canal;
-   float shadow=mix(1.,shade(pos),canal*solar);
+   float shadow=mix(1.,shade(pos),max(canal,bay)*solar);
    float t=time*(1.+.4*rainfall);
    vec2 flow=mix(vec2(.07,-.43),vec2(.012,.29),canal);
    vec2 q=p+t*flow;
+   // Advect the small ripples across swells to break up regular bands of glitter.
+   if(bay>.001){
+     vec2 warp=texture2D(ripple,p*.009+vec2(t*.0011,-t*.0019)).ag-.5;
+     q+=bay*(warp*2.76+vec2(.48,-.32)*swell);
+   }
    vec4 a=texture2D(ripple,q*mix(vec2(.078,.151),vec2(.164,.12),canal));
-   vec4 b=texture2D(ripple,(p+flow*t*.74)*vec2(.33,.57)+a.rg*.055+vec2(-.021*t,.008*t));
+   vec2 current=p+flow*t*.74;
+   current=mix(current,mat2(.82,.572,-.572,.82)*current,bay);
+   vec4 b=texture2D(ripple,current*vec2(.33,.57)+a.rg*.055+vec2(-.021*t,.008*t));
    vec4 c=texture2D(ripple,(p+flow*t*1.06)*vec2(.84,1.23)+.065*b.gr);
    vec2 fine=(a.rg-.5)*.62+(b.gr-.5)*.37+(c.rg-.5)*.21;
    float drops=0.;
@@ -179,11 +215,11 @@ export function surface(uniforms) {
    vec3 fallback=mix(light*vec3(.68,.78,.86),riverSky,canal);
    vec3 reflection=fallback;
    if(reflectionWeight>.001){
-     vec4 ref=reflectedVP*vec4(p.x,pos.y,p.y,1.);
+     vec4 ref=reflectedVP*vec4(pos,1.);
      vec2 uv=ref.xy/ref.w*.5+.5;
      vec3 screenNormal=mat3(viewMatrix)*vec3(tilt.x,0.,tilt.y);
      vec2 offset=vec2(screenNormal.x*.155,(dot(tilt,eye.xz)+.07*b.r-.035)*.34);
-     offset*=mix(1.,.39,smoothstep(9.,47.,d));
+     offset*=mix(1.,.39,smoothstep(9.,47.,d))*mix(1.,.74,bay);
      float valid=1.-smoothstep(.46,.51,max(abs(uv.x-.5),abs(uv.y-.5)));
      reflection=mix(fallback,texture2D(reflected,clamp(uv+offset,.002,.998)).rgb,valid*reflectionWeight);
    }
@@ -207,8 +243,43 @@ export function surface(uniforms) {
    float path=.27*pow(spec,72.)+2.85*pow(spec,735.);
    col+=mix(vec3(1.,.8,.51),vec3(.52,.69,.92),night*night)*path*(1.-cover)*shadow;
    col+=wash*(glitter*.72+.08*smoothstep(.23,.34,fine.x))*(1.-cover)*(.33+.67*shadow);
+   // Reef shelves, a travelling lace of surf, and sun glints broken up by waves.
+   if(bay>.001){
+     float contour=texture2D(shelf,vec2((p.x+140.)/192.,(-p.y-300.)/768.)).r*25.5-2.;
+     float coast=min(contour,off);
+     float brine=clamp(1.-smoothstep(-.5,13.,coast+2.3*(a.a-.5)),0.,1.);
+     float clouds=texture2D(ripple,p*.008+vec2(.002*t,0.)).a;
+     float band=clamp(.4+.36*clouds+.6*swell+.15*a.r-.38*tilt.x,0.,1.);
+     float dusk=4.*night*(1.-night);
+     vec3 ocean=mix(vec3(.012,.10,.192),vec3(.019,.357,.465),band);
+     ocean=mix(ocean,vec3(.082,.052,.19)+vec3(.07,.098,.154)*band,dusk*.66);
+     vec3 lagoon=mix(ocean,vec3(.078,.568,.529)*wash,brine*.87);
+     lagoon=mix(lagoon,deep*.34,night*night);
+     lagoon*=1.-.29*cover;
+     float fresnel=.14+.52*grazing;
+     vec3 surf=mix(lagoon,reflection*vec3(.78,.91,1.),fresnel*(.65+.35*reflectionWeight));
+     surf*=.86+.12*a.a+.09*b.g;
+     vec3 key=normalize(mix(sun,moon,smoothstep(.58,.93,night)));
+     vec3 tint=mix(vec3(1.,.92,.71),vec3(1.,.55,.26),dusk);
+     tint=mix(tint,vec3(.52,.75,1.),night*night);
+     float alignment=max(0.,dot(normalize(eye+key),norm));
+     float reach=clamp(dot(normalize(-eye.xz),normalize(key.xz)),0.,1.);
+     float path=pow(reach,19.)*smoothstep(.06,.4,eye.y+.16);
+     float broken=smoothstep(.51,.77,.37*a.a+.34*b.a+.22*c.a+.12*clouds+.81*tilt.x);
+     float sheen=pow(alignment,67.)*.25+pow(alignment,480.)*3.1;
+     sheen*=.45+.92*b.a;
+     surf+=tint*(sheen + path*(.034+.95*broken)*(.15+.85*dusk)+.18*glitter)*
+       (1.-cover)*(.98-.72*night*night);
+     float roll=sin(coast*2.7-2.4*t+4.*a.r);
+     float lacy=smoothstep(.45,.85,.38*b.a+.36*c.a+.35*a.a+.21*roll+.22*swell);
+     float spray=(1.-smoothstep(.1,3.2,coast))*(.26+.74*lacy);
+     spray+=brine*lacy*.27 + .32*smoothstep(.15,.275,swell)*smoothstep(.51,.76,foamField);
+     surf=mix(surf,vec3(.89,.99,1.)*wash,clamp(spray,0.,.9));
+     surf*=.73+.27*shadow;
+     col=mix(col,surf,bay);
+   }
    col+=drops*vec3(.13,.19,.22)+flash*.11;
-   col=mix(col,haze,max(smoothstep(73.,237.,d)*.59,cover*smoothstep(9.,61.,d)));
+   col=mix(col,mix(haze,mix(high,haze,.61),bay*.55),max(smoothstep(72.,268.,d)*.68,cover*smoothstep(9.,61.,d)));
    gl_FragColor=vec4(col,1.);
    #include <colorspace_fragment>
   }`,

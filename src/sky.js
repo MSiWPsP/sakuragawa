@@ -112,6 +112,8 @@ const uniforms = {
   haze: { value: new T.Color() },
   wash: { value: new T.Color() },
   sea: { value: new T.Color() },
+  bay: { value: 0 },
+  coastFrame: { value: new T.Matrix4() },
   deep: { value: new T.Color() },
   time: { value: 0 },
   night: { value: 0 },
@@ -250,6 +252,10 @@ export function mirrorView(renderer, camera, s, mirror, target, vp, height, hide
   renderer.render(scene, mirror)
   renderer.setRenderTarget(previous)
   for (const item of hide) item.visible = true
+}
+export function coastFrame(root) {
+  root.updateMatrix()
+  uniforms.coastFrame.value.copy(root.matrix).invert()
 }
 export function waterAt(x, y, z, w, d) {
   const plane = new T.Mesh(waterGrid(w, d), water)
@@ -448,6 +454,8 @@ let lastTime = -1
 const smooth = T.MathUtils.smoothstep
 export function atmosphere(s, camera, renderer) {
   const hr = s.minute / 60
+  const bay = (uniforms.bay.value =
+    (s.express?.line ?? s.region) === 3 ? smooth(s.express?.d ?? 1080, 339, 370) : 0)
   const hi = keys.findIndex((key) => key[0] > hr)
   const [start, a] = keys[hi - 1],
     [end, b] = keys[hi]
@@ -481,6 +489,11 @@ export function atmosphere(s, camera, renderer) {
   const sunrise = 1 - smooth(Math.abs(hr - 6), 0.05, 1.85)
   scene.fog.density = 0.0176 + 0.009 * sunrise + cover * 0.022 + s.rain * 0.009
   scene.fog.color.lerp(uniforms.haze.value, 0.28 * sunrise)
+  if (bay) {
+    overcast.copy(uniforms.high.value).lerp(uniforms.haze.value, 0.52)
+    scene.fog.color.lerp(overcast, bay * 0.9)
+    ambient.color.lerp(uniforms.haze.value, 0.19 * bay)
+  }
   ambient.intensity = mix(a[11], b[11], u) * (1 + 0.23 * cover) + s.flash * 0.64
   // A curved path across the southern sky and a cool, opposite fill after dusk.
   const phase = ((hr - 5.4) / 13.2) * pi
@@ -492,6 +505,10 @@ export function atmosphere(s, camera, renderer) {
   direction
     .set(-sin(bearing), Math.max(0.085, Math.tan(Math.max(0, elevation))), 0.83 * cos(bearing) - 0.367)
     .normalize()
+  // Match the coastal light direction to the slanting western view from the train.
+  const lowSun = bay * smooth(hr, 14.7, 16.7) * (1 - smooth(hr, 17.95, 18.7))
+  direction.y *= 1 - 0.41 * lowSun
+  direction.normalize()
   uniforms.sun.value.copy(direction)
   const moonlight = 1 - smooth(elevation, -0.125, 0)
   sun.intensity = mix(a[12], b[12], u) * solar + 0.81 * moonlight * (1 - cover * 0.7)

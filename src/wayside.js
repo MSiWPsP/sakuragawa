@@ -1,6 +1,8 @@
 import * as T from 'three'
+import { coastRadius, islands, lighthouse } from './bay.js'
 import {
   triangle,
+  ring,
   box,
   tube,
   plane,
@@ -466,6 +468,10 @@ function earth(line, a, b) {
     if (sea) {
       if (t < 96) return [-3, '#456d6a']
       if (t < 114 && r > 3) return [Math.max(-3, (t - 114) * 0.2 - 0.03 * Math.min(r, 28)), '#ad9e76']
+      if (t > 205 && t < 374 && r > 14) {
+        const cape = 1 - T.MathUtils.smoothstep(r, 14 + 4 * sin(t * 0.093), 58 + 9 * sin(t * 0.114))
+        return [cape * (Y(line, t) + 11 + 3 * sin(t * 0.16 + r * 0.12)) - 2.7, '#436753']
+      }
       if (t >= 370 && t < 760) return [-3, '#456d6a']
       if (t >= 760 && x < -5) return [-2, '#bcaf84']
       const rise = clamp(Math.min((t - 184) / 62, (411 - t) / 52), 0, 1)
@@ -475,7 +481,12 @@ function earth(line, a, b) {
       if (x < -25 && t < 188) return [-3, '#6a7965']
       if (t >= 760 && x > 3 && t < 964)
         return [
-          (Y(line, t) + clamp((r - 4) * 0.73, 0, 16) + 2 * sin(t * 0.232)) * clamp((t - 760) / 50, 0, 1),
+          (Y(line, t) +
+            clamp((r - 4) * 0.6, 0, 12) +
+            3 * sin(t * 0.112 + x * 0.068) +
+            2 * cos(r * 0.34 + t * 0.04)) *
+            T.MathUtils.smoothstep(t, 760, 826) *
+            (1 - T.MathUtils.smoothstep(r, 60, 135)),
           '#52804e',
         ]
     } else if (t >= 508 && t <= 640) return [-2, '#4e8664']
@@ -605,16 +616,168 @@ function windmill(x, y, z, h, rotors) {
   tube(x, y + h * 0.5, z, h * 0.049, h, cream, h * 0.021, 10)
   box(x, y + h, z, 2.48, 1.31, 1.29, white)
 }
+function maritimePine(x, y, z, h, rand) {
+  const tilt = (rand() - 0.5) * h * 0.5
+  const mid = [x + tilt * 0.25, y + 0.51 * h, z - 0.12 * h],
+    top = [x + tilt, y + 0.94 * h, z]
+  rod([x, y - 0.23, z], mid, h * 0.055, '#543d32', h * 0.036, detail)
+  rod(mid, top, h * 0.039, '#523d36', h * 0.021, detail)
+  for (let j = 0; j < 9; j++) {
+    const a = 2.4 * j + x,
+      r = h * (0.43 - 0.046 * j),
+      v = h * (0.51 + 0.052 * j)
+    const px = x + (tilt * v) / h + r * cos(a),
+      pz = z + r * sin(a)
+    rod(mid, [px, y + v, pz], 0.061, '#64483a', 0.024, detail)
+    const s = h * (0.21 + 0.07 * rand())
+    stamp(leaves, px, y + v, pz, s * 1.21, s * 0.47, s, '#185250', detail, 0, a, 0.08)
+    stamp(
+      leaves,
+      px,
+      y + v + 0.17 * s,
+      pz,
+      s * 1.02,
+      s * 0.51,
+      s * 0.93,
+      j < 4 ? '#35705a' : '#719954',
+      detail,
+      0,
+      a,
+      0.08,
+    )
+  }
+}
+function island([x, z, w, h, crest], light) {
+  const rand = seed(1931 - 38 * z)
+  const rim = (a, r, y) => [x + cos(a) * w * r, y, z + sin(a) * h * r]
+  const sectors = smallDevice ? 32 : 56
+  const summit = crest - 1.1
+  let last
+  for (let i = 0; i <= sectors; i++) {
+    const a = (i * 2 * pi) / sectors
+    const r = coastRadius(a, x)
+    const edge = rim(a, r, -1.1)
+    const profile = [
+      rim(a, r * 1.03, -2.5),
+      edge,
+      rim(a, 0.85 * r, 0.17 * crest - 0.95),
+      rim(a, 0.69 * r, crest * (0.56 + 0.08 * sin(7 * a)) - 1.1),
+      rim(a, 0.48 * r, summit - 0.16),
+      [x, summit, z],
+    ]
+    if (last) {
+      const colors = ['#516269', '#a59778', '#766e5b', '#64813d', '#8ba347']
+      for (let j = 0; j < 5; j++) {
+        const c = colors[j]
+        triangle(last[j], profile[j + 1], profile[j], c, terrain)
+        triangle(last[j], last[j + 1], profile[j + 1], c, terrain)
+      }
+    }
+    last = profile
+    const size = 0.53 + rand() * 0.92
+    stamp(
+      stone,
+      edge[0],
+      -1.17 + rand() * 0.38,
+      edge[2],
+      size,
+      size * 0.67,
+      size * 1.2,
+      ['#746f61', '#58656a', '#8a8576'][i % 3],
+      detail,
+      0.17,
+      a,
+      0.11,
+    )
+    const p = rim(a, r * (0.62 + 0.065 * rand()), crest * 0.35 - 0.99)
+    stamp(
+      stone,
+      ...p,
+      1.18 + rand(),
+      crest * 0.32,
+      1.29 + rand(),
+      i % 2 ? '#6a675d' : '#787364',
+      detail,
+      0.1,
+      a,
+      0.13,
+    )
+    if (i % 2 === 0) {
+      const q = rim(a, 0.54 * r, summit - 0.44)
+      tuft(...q, 0.9 + rand() * 0.64, i % 4 ? '#58823f' : '#7d994e')
+    }
+  }
+  const trees = light ? 4 : Math.floor(w * 0.64)
+  for (let j = 0; j < trees; j++) {
+    const p = rim(j * 2.4 + x, light ? 0.41 : 0.09 + 0.31 * rand(), summit - 0.18)
+    if (!light || p[0] < x + 2) maritimePine(...p, 2.15 + 2.71 * rand(), rand)
+  }
+  if (!light) return
+  at(x, summit, z, 0, () => {
+    tube(0, 0.18, 0, 2.64, 0.48, '#c6b499', 2.53, 24)
+    beacon(0, 0, 12)
+    for (let j = 0; j < 2; j++) ring(0, 12.54 + j * 0.34, 0, 1.91, 0.034, white, detail, pi / 2)
+    for (let j = 0; j < 4; j++) box(0, j * 2.38 + 3.1, 2.01 - j * 0.17, 0.46, 0.64, 0.13, steel)
+    for (let i = 0; i < 16; i++) {
+      const a = (i * 2 * pi) / 16,
+        b = a + pi / 8
+      const p = (t) => [4.75 * cos(t), 0.72, 3.9 * sin(t)]
+      if (i !== 3 && i !== 4) rod(p(a), p(b), 0.037, white)
+      rod([4.75 * cos(a), -0.16, 3.9 * sin(a)], p(a), 0.044, white)
+    }
+    box(-0.2, 0.97, -3.8, 4.85, 2, 2.46, white)
+    for (const k of [-1, 1]) box(-0.2, 2.16, -3.8 + k * 0.74, 5.28, 0.2, 1.64, red, detail, 0.35 * k)
+    box(2.25, 1.2, -3.8, 0.08, 0.8, 1.14, '#ffe39a', glow)
+  })
+}
 function sail(x, z, scale) {
-  at(x, -1, z, 0.24, () => {
-    box(0, 0.31, 0, 1.74 * scale, 0.68, 5.13 * scale, white)
-    box(0, 0.27, 0, 1.81 * scale, 0.26, 5.18 * scale, red)
-    tube(0, 4 * scale, 0, 0.07, 8 * scale, wood)
-    for (let k of [-1, 1]) {
-      const a = [0, 1 * scale, 0.09 * k],
-        b = [0, 1.2 * scale, 2.43 * scale * k],
-        c = [0, (k > 0 ? 6.5 : 7.84) * scale, 0]
-      triangle(a, b, c, k < 0 ? '#ffffda' : '#f59469', terrain)
+  at(x, -1.1, z, 0.31 * sin(z), () => {
+    const m = scale
+    // A pointed bow and a taut jib beside the fuller mainsail.
+    for (const side of [-1, 1]) {
+      let last
+      for (let j = 0; j <= 10; j++) {
+        const p = j * 0.1,
+          u = (p - 0.5) * 6.4 * m
+        const r = (0.18 + 0.9 * (1 - (p * 2 - 1) ** 2)) * (1 - p ** 8) * side * m
+        const hull = [
+          [0.75 * r, -0.24, u],
+          [r, 0.34 * m, u],
+          [r * 1.04, 0.42 * m, u],
+          [r * 1.07, (0.64 + 0.21 * p ** 5) * m, u],
+          [0, 0.67 * m, u],
+        ]
+        if (last)
+          for (let k = 0; k < 4; k++) {
+            const c = [white, '#bf493b', cream, wood][k]
+            triangle(last[k], last[k + 1], hull[k], c, terrain)
+            triangle(hull[k], last[k + 1], hull[k + 1], c, terrain)
+          }
+        last = hull
+      }
+    }
+    box(0, 0.69 * m, -0.45 * m, 1.31 * m, 0.49 * m, 2.17 * m, cream)
+    box(0, 0.88 * m, -0.45 * m, 1.34 * m, 0.2 * m, 1.97 * m, '#284255')
+    tube(0, 4.35 * m, 0, 0.047 * m, 8.7 * m, steel)
+    triangle([0, 8.7 * m, 0], [0, 8.4 * m, 0], [0, 8.52 * m, -0.81 * m], red, terrain)
+    for (const k of [-1, 1]) {
+      const height = k === -1 ? 8.42 : 7.03
+      rod([0, height * m, 0], [0, 0.62 * m, k * 2.92 * m], 0.018, steel, 0.018, detail)
+      const point = (u, v) => [
+        m * 0.38 * sin(pi * u) * (1 - v),
+        m * (1.34 + (height - 1.34) * v + 0.14 * u),
+        k * m * (0.077 + 2.67 * u * (1 - v)),
+      ]
+      for (let j = 0; j < 7; j++)
+        for (let l = 0; l < 5; l++) {
+          const a = point(j / 7, l / 5),
+            b = point((j + 1) / 7, l / 5),
+            c = point(j / 7, (l + 1) / 5),
+            d = point((j + 1) / 7, (l + 1) / 5)
+          const col = k < 0 ? white : l === 1 ? '#de6746' : '#f7bc82'
+          triangle(a, b, c, col, terrain)
+          if (l !== 4) triangle(c, b, d, col, terrain)
+        }
     }
   })
 }
@@ -678,20 +841,11 @@ function props(line, a, rand, rotors) {
           tree(x + k * 10, Y(line, d) * 0.49 + h * 0.45, z, 6 + rand() * 6)
         }
       }
-      if (d >= 394 && d < 1020 && j === 3) {
-        const side = d > 740 ? -1 : rand() > 0.5 ? -1 : 1
-        sail(x + side * (36 + rand() * 55), z, 0.7 + rand() * 0.73)
-      }
-      if (d >= 410 && d < 985 && j === 6 && rand() > 0.47) {
-        const u = x - (53 + rand() * 80)
-        stamp(round, u, -3, z, 19, 7.7, 12, '#526c69', detail)
-        for (let k = 0; k < 13; k++)
-          tuft(u + rand() * 24 - 12, 3 + rand() * 1.2, z + rand() * 8 - 4, 1 + rand() * 3, '#386358')
-      }
-      if (d === 800) {
-        stamp(stone, x - 32, -2, z, 16, 9, 13, '#727e74', detail)
-        at(x - 32, 5, z, 0, () => beacon(0, 0, 12))
-        for (let i = 0; i < 8; i++) tuft(x - 25 + rand() * 5, 3 + rand() * 2, z + i - 4, 3.5, '#52834b')
+      if (d >= 394 && d < 1010 && j === 3) {
+        const side = d > 740 ? -1 : rand() > 0.36 ? -1 : 1
+        const px = x + side * (29 + rand() * 43)
+        if (!islands.some(([u, v, w, h]) => Math.abs(px - u) < w + 8 && Math.abs(z - v) < h + 9))
+          sail(px, z, 0.67 + 0.54 * rand())
       }
     } else {
       if ((d > 180 && d < 492) || (d >= 655 && d < 1020)) {
@@ -752,6 +906,12 @@ export function section(line, index) {
       )
     }
     track(line, index === 1 && line === 3 ? 37.5 : index === 1 ? 49.5 : a, b)
+    if (line === 3) {
+      for (const reef of islands) {
+        const d = -reef[1] - 2
+        if (d >= a && d < b) island(reef, reef === lighthouse)
+      }
+    }
     props(line, a, rand, rotors)
   })
   group.add(earth(line, index === 1 ? (line === 3 ? 39 : 51) : a, b))

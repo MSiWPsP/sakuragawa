@@ -1,4 +1,4 @@
-import {rooms} from './visits.js'
+import { rooms } from './visits.js'
 import * as T from 'three'
 import { cherry, bark } from './sakura.js'
 import {
@@ -430,46 +430,6 @@ export function scatter() {
     scene.add(inst)
   }
 }
-export function gulls() {
-  // Articulated wings across the bay.
-  const wing = new T.BufferGeometry()
-  wing.setAttribute(
-    'position',
-    new T.Float32BufferAttribute(
-      [0, 0, 0.09, 0.46, 0.115, 0.051, 0.957, -0.02, 0.216, 0.42, 0.12, -0.139, 0, 0, -0.11],
-      3,
-    ),
-  )
-  wing.setIndex([0, 1, 3, 0, 3, 4, 1, 2, 3])
-  const mat = new T.MeshBasicMaterial({ color: '#6c6e76', side: T.DoubleSide })
-  const birds = []
-  for (let i = 0; i < 11; i++) {
-    const bird = new T.Group()
-    for (let k of [-1, 1]) {
-      const node = new T.Mesh(wing, mat)
-      node.scale.x = k
-      bird.add(node)
-    }
-    scene.add(bird)
-    birds.push(bird)
-  }
-  return (s) => {
-    const t = s.t
-    for (let [j, b] of birds.entries()) {
-      b.visible = s.night < 0.79 && s.rain < 0.37
-      const q = t * 0.087 + j * 0.549
-      b.position.set(
-        8 + 35 * sin(q) + 4 * sin(j),
-        10 + 2.31 * sin(q * 1.57) + j * 0.62,
-        -63 + 14 * cos(q) + j * 1.05,
-      )
-      b.rotation.set(0.02 * sin(q), 1.57 - q, 0.36 * sin(q + 0.9))
-      const flap = 0.19 + 0.42 * sin(t * 5.11 + 3 * j) * Math.max(0, sin(t * 0.83 + j))
-      b.children[0].rotation.z = -flap
-      b.children[1].rotation.z = flap
-    }
-  }
-}
 export function petals() {
   const motion = { value: 0 },
     viewer = { value: new T.Vector3() },
@@ -543,7 +503,7 @@ export function petals() {
         float scale=flake.w*smoothstep(.34,1.34,length(diff))*(1.-smoothstep(12.,16.,length(diff.xz)))*smoothstep(.01,.28,elevation);
         if((p.x> -13.88&&p.x< -4.14&&p.z<6.91&&p.z>-.21&&p.y<4.19)||
            (abs(p.x-5.73)<1.42&&abs(p.z-trainZ)<10.57&&p.y<3.26))scale=0.;
-        ${rooms.map(r=>`if(abs(p.x-(${r.cx}))<${(r.d/2).toFixed(3)}&&abs(p.z-(${r.z}.0))<${(r.w/2).toFixed(3)}&&p.y<3.3)scale=0.;`).join('\n')}
+        ${rooms.map((r) => `if(abs(p.x-(${r.cx}))<${(r.d / 2).toFixed(3)}&&abs(p.z-(${r.z}.0))<${(r.w / 2).toFixed(3)}&&p.y<3.3)scale=0.;`).join('\n')}
         vec3 transformed=position*scale;
         transformed.xy=turn(turnRate)*transformed.xy;
         transformed.yz=turn(t*1.94)*transformed.yz;

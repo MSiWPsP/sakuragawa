@@ -1,6 +1,8 @@
 import * as T from 'three'
+import { lighthouse } from './bay.js'
 import {
   scene,
+  halo,
   clamp,
   pi,
   sin,
@@ -16,41 +18,8 @@ import {
 } from './kit.js'
 import { section, animateGrass } from './wayside.js'
 import { X, Y, Z, heading, length, lineOf, tunnel } from './express.js'
-import { peaks, sun, ambient, waterAt } from './sky.js'
+import { peaks, sun, ambient, waterAt, coastFrame } from './sky.js'
 
-function flock() {
-  const group = new T.Group(),
-    wings = []
-  for (let i = 0; i < 8; i++) {
-    const bird = new T.Group()
-    for (const k of [-1, 1]) {
-      const w = moving(() => {
-        rod([0, 0, 0], [k * 0.59, 0.19, 0], 0.076, '#fff8e6', 0.045, detail)
-        rod([k * 0.59, 0.19, 0], [k * 1.12, 0.05, 0.14], 0.052, '#eeeef8', 0.012, detail)
-        rod([k * 0.99, 0.085, 0.104], [k * 1.23, 0.034, 0.19], 0.023, '#293c53', 0.004, detail)
-      })
-      wings.push({ w, i, k })
-      bird.add(w)
-    }
-    group.add(bird)
-  }
-  scene.add(group)
-  return (s, d) => {
-    const e = s.express
-    group.visible = e?.line === 3 && Math.abs(d - 574 - 60 * e.event) < 129
-    if (!group.visible) return
-    for (const { w, k, i } of wings) w.rotation.z = k * (0.13 + 0.33 * sin(3 * s.t + i))
-    group.children.forEach((bird, i) => {
-      const t = d - 574 - 60 * e.event
-      bird.position.set(
-        -3 - i * 1.61 - 0.001 * t * t,
-        1.1 + sin(s.t + i) * 1.1 + i * 0.49,
-        s.rail.z + t * 0.34 + sin(i * 6.67) * 12 - 6,
-      )
-      bird.rotation.y = 0.16 * cos(i + s.t * 0.6)
-    })
-  }
-}
 function countryLife(root) {
   const cyclist = moving(() => {
     for (const k of [-1, 1]) {
@@ -128,9 +97,11 @@ export function landscapes(town) {
     for (let i = 1; i <= 3; i++) approaches.add(section(line, i).group)
   }
   root.add(approaches)
+  const signal = new T.Sprite(halo.clone())
+  signal.visible = false
+  root.add(signal)
   peaks.rotation.y = 1.55
   peaks.position.set(0, 0, -164)
-  const birds = flock()
   const rural = countryLife(root)
   rural({}, 0)
   const sea = waterAt(0, -1.1, 0, 620, 620)
@@ -159,6 +130,17 @@ export function landscapes(town) {
     const e = s.express,
       line = lineOf(s),
       d = e?.d ?? length
+    // The lantern brightens as the revolving lens sweeps across the carriage.
+    const [lx, lz, , , crest] = lighthouse
+    signal.visible = line === 3 && Math.abs(d + lz) < 148 && s.lamps > 0
+    if (signal.visible) {
+      const angle = Math.atan2(Z(line, d) - lz, X(line, d) - lx)
+      const beam = Math.max(0, cos(s.t * 1.16 - angle)) ** 12
+      signal.position.set(lx + 1.46 * cos(angle), crest - 1.1 + 13.12, lz + 1.46 * sin(angle))
+      signal.scale.setScalar(11 + 10 * beam)
+      signal.material.opacity =
+        s.lamps * (0.46 + 1.18 * beam) * (1 - T.MathUtils.smoothstep(Math.abs(d + lz), 86, 148))
+    }
     s.waterLevel = null
     if (!line && !last) return
     if (!line) {
@@ -169,7 +151,6 @@ export function landscapes(town) {
       root.rotation.y = 0
       town.visible = approaches.visible = true
       sea.visible = false
-      birds(s, 0)
       rural(s, 0)
       renderer.shadowMap.needsUpdate = true
       last = 0
@@ -187,6 +168,7 @@ export function landscapes(town) {
     root.position.set(x, y, z).applyQuaternion(root.quaternion).multiplyScalar(-1)
     root.position.x += 5.73
     root.position.z += z
+    if (line === 3) coastFrame(root)
     town.visible = d < 250
     approaches.visible = d < 435
     const outward = T.MathUtils.smoothstep(d, 60, 225)
@@ -218,7 +200,6 @@ export function landscapes(town) {
       if (part.grass) part.grass.visible = Math.abs(index * 45 + 22.5 - d) < 122
       for (const rotor of part.rotors) rotor.rotation.x = s.t * 0.55 + rotor.position.z
     }
-    birds(s, d)
     rural(s, d)
   }
 }

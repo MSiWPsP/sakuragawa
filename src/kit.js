@@ -422,7 +422,7 @@ const shadow = new T.MeshBasicMaterial({
 })
 shadow.userData.nocast = true
 export const shade = (x, z, w, d, y = 0.018) => floor(x, y, z, w, d, shadow)
-const halo = new T.SpriteMaterial({
+export const halo = new T.SpriteMaterial({
   map: texture(
     canvas(128, 128, (c) => {
       const g = c.createRadialGradient(64, 64, 0, 64, 64, 64)
