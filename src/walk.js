@@ -18,6 +18,7 @@ import { obstacles, interactions, TAU, sin, cos, clamp, mix } from './kit.js'
 import { moveCard } from './postcards.js'
 import { inHillWalk, hillTile, hillStep } from './hanamizaka.js'
 import { seawallView } from './old-seawall.js'
+import { riverSeat } from './riverwalk.js'
 import { stops, railX } from './rail.js'
 import { heightAt, bridges } from './places.js'
 import { audio } from './sound.js'
@@ -461,6 +462,13 @@ export function walk(screen, life) {
         }
         s.speech = '喵～ 小猫蹭了蹭你的手心'
         note(s.speech, 2.57)
+        break
+      case 'river-rest':
+        s.sea = [s.x, s.z, s.yaw, s.pitch]
+        Object.assign(s, riverSeat)
+        s.mode = 'sit'
+        stop()
+        note(s.rain > 0.18 ? '坐在檐下，雨滴沿着屋瓦滑进河里。' : '水把花瓣朝着海岸通带走了。', 3)
         break
       case 'river':
         note('花瓣顺水漂向了海湾')
