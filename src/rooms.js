@@ -386,6 +386,36 @@ function residence(r, back) {
     block(-2.54, 0.244 + j * 0.24, 0.149, 1.023, 0.223, 1.875, [cream, teal, cream][j])
   collider(-2.54, 0.149, 1.046, 1.89)
 }
+function postalRoom(back) {
+  const red = '#9f3937'
+  // Stamps, sorting slots and the ruby safelight mark the two halves of the room.
+  block(-1.38, 0.51, back + 1.26, 2.66, 1.02, 0.688, oak)
+  block(-1.38, 1.05, back + 1.26, 2.81, 0.096, 0.814, wood)
+  collider(-1.38, back + 1.26, 2.7, 0.72)
+  for (let i = 0; i < 5; i++) {
+    block(-2.19 + i * 0.4, 1.17, back + 1.25, 0.29, 0.033, 0.23, i % 2 ? '#df946e' : cream)
+    block(-2.19 + i * 0.4, 1.24, back + 0.34, 0.29, 0.36, 0.12, '#c7775a')
+  }
+  sign(-1.34, 1.91, back + 0.14, 1.92, 0.28, '切手・はがき', red)
+  block(1.37, 0.45, back + 0.75, 2.62, 0.89, 0.72, '#59454c')
+  collider(1.37, back + 0.75, 2.62, 0.73)
+  for (const x of [0.54, 1.24, 1.94]) {
+    block(x, 0.914, back + 0.75, 0.54, 0.088, 0.43, '#353442')
+    block(x, 0.959, back + 0.75, 0.43, 0.014, 0.32, '#b28b76')
+  }
+  sign(1.26, 2.16, back + 0.14, 1.96, 0.24, '暗室 · PHOTO', '#522b36')
+  bulb(1.37, 1.81, back + 0.47)
+  for (let i = 0; i < 4; i++) {
+    const x = 0.42 + i * 0.54
+    block(x, 1.49, back + 0.29, 0.34, 0.244, 0.015, i % 2 ? '#c79b86' : '#b1b4bc')
+    block(x, 1.626, back + 0.314, 0.043, 0.092, 0.038, oak)
+  }
+  rod([0.13, 1.66, back + 0.28], [2.45, 1.66, back + 0.28], 0.012, '#7d6d62')
+}
+function bulb(x, y, z) {
+  tube(x, y + 0.17, z, 0.106, 0.22, wood)
+  oval(x, y, z, 0.122, 0.082, 0.122, '#ed5f5f', lit)
+}
 export function buildRoom(r, w, d, yaw, h, col) {
   const front = d / 2,
     back = -front,
@@ -399,7 +429,16 @@ export function buildRoom(r, w, d, yaw, h, col) {
     x: r.cx + sin(yaw) * (front + (r.cx === 16.89 ? 2.164 : 3.326)),
     pitch: 0.031,
   })
-  const accent = home ? '#384f66' : flowers ? '#4d7961' : r.alt ? '#336562' : '#8e3c31'
+  const accent =
+    r.kind === 'post'
+      ? '#913e41'
+      : home
+        ? '#384f66'
+        : flowers
+          ? '#4d7961'
+          : r.alt
+            ? '#336562'
+            : '#8e3c31'
   if (h > 3.4) box(0, (h + 2.96) / 2, 0, w, h - 2.96, d, col)
   block(0, 2.865, 0, w, 0.134, d, '#fae2b9')
   for (let i = -2; i <= 2; i++) block(0, 2.766, i * 1.341, w, 0.158, 0.135, wood)
@@ -450,6 +489,7 @@ export function buildRoom(r, w, d, yaw, h, col) {
   const decor = moving(() => {
     if (home) residence(r, back)
     else if (flowers) florist(r, back)
+    else if (r.kind === 'post') postalRoom(back)
     else cafe(r, back)
     fern(2.47, front - 0.613, 1.52)
     pendant(0, front - 1.24, 2.434)

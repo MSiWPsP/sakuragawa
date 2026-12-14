@@ -1,5 +1,6 @@
 import { clockText } from './climate.js'
 import { audio } from './sound.js'
+import { cleanPostcard } from './postcards.js'
 
 export const stops = [-28, -2, 34]
 export const stations = ['海岸通', '樱川町', '花见坂', '七里海岸', '稻穗原']
@@ -51,6 +52,9 @@ export function pocket() {
       if (![0, 1].includes(p.coffee) || ![1, 2, 3].includes(p.sips)) p.sips = 0
       for (const field of ['flowers', 'vase2', 'vase5'])
         if (![0, 1, 2].includes(p[field])) p[field] = null
+      p.postcard = cleanPostcard(p.postcard)
+      p.lastPostcard = cleanPostcard(p.lastPostcard)
+      if (p.lastPostcard?.phase !== 'replied') p.lastPostcard = null
       return p
     }
   } catch {}

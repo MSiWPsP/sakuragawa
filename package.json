@@ -9,7 +9,8 @@
     "lan": "node lan.mjs",
     "test:visits": "node build.mjs && node qa/visits.mjs && node qa/lan.mjs",
     "test:express": "node build.mjs && node qa/gateways.mjs && node qa/express.mjs && node qa/lan.mjs",
-    "test": "node build.mjs && node qa/display.mjs && node qa/check.mjs && node qa/controls.mjs"
+    "test": "node build.mjs && node qa/display.mjs && node qa/postcards-state.mjs && node qa/check.mjs && node qa/controls.mjs",
+    "test:post": "node build.mjs && node qa/postcards-state.mjs && node qa/mobile-hud.mjs && node qa/post-office.mjs 3 && node qa/post-office.mjs 4"
   },
   "dependencies": {
     "three": "^0.180.0"

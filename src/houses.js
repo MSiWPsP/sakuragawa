@@ -230,7 +230,8 @@ export function home(x, z, yaw, w = 7, d = 7, kind = -1, low = false) {
               )
           }
         } else {
-          banner = room.kind === 'cafe' ? '珈琲' : '花屋'
+          banner = room.kind === 'post' ? '郵便' : room.kind === 'cafe' ? '珈琲' : '花屋'
+          if (room.kind === 'post') bg = '#9f3937'
         }
         for (let j of [-2, -1, 1, 2])
           lantern(
@@ -238,7 +239,7 @@ export function home(x, z, yaw, w = 7, d = 7, kind = -1, low = false) {
             2.156,
             0.868,
             1.09,
-            j > 0 ? ['麺', '甘', '茶', '酒', '花', '湯'][kind] : '桜',
+            room?.kind === 'post' ? '〒' : j > 0 ? ['麺', '甘', '茶', '酒', '花', '湯'][kind] : '桜',
           )
         at(-w * 0.465, 0, 0.67, -pi / 2, () => {
           box(0, 3.51, 0, 0.835, 2.07, 0.212, timber)

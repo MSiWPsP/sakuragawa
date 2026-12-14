@@ -20,6 +20,9 @@ import { railway, train, cabin, railX } from './rail.js'
 import { walk, describe } from './walk.js'
 import { audio } from './sound.js'
 import { controls } from './ui.js'
+import { exposeCard } from './postcards.js'
+import { sightsOutside, localZ } from './express.js'
+import { savePocket } from './journey.js'
 
 function start() {
   const screen = document.getElementById('view')
@@ -74,18 +77,23 @@ function start() {
     dbg = gl.getExtension('WEBGL_debug_renderer_info')
   const software = dbg && /swiftshader|llvmpipe/i.test(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL))
   s.low = mobile || !!software
-  let redraw = false
+  let redraw = false,
+    bufferLow
   function resizeBuffer() {
     const ratio = pixelRatio(innerWidth, innerHeight, devicePixelRatio, mobile, s.low, resolution.scale)
-    if (
+    const changed =
       renderer.getPixelRatio() !== ratio ||
       screen.width !== Math.floor(innerWidth * ratio) ||
       screen.height !== Math.floor(innerHeight * ratio)
-    ) {
+    if (changed) {
       renderer.setDrawingBufferSize(innerWidth, innerHeight, ratio)
       redraw = true
     }
-    lighting.resize(s.low)
+    if (changed || bufferLow !== s.low) {
+      lighting.resize(s.low)
+      bufferLow = s.low
+      redraw = true
+    }
   }
   function resize() {
     resolution.reset()
@@ -100,7 +108,16 @@ function start() {
       renderer.shadowMap.needsUpdate = true
     }
   }
-  window.addEventListener('resize', resize)
+  let pendingResize = 0
+  window.addEventListener('resize', (event) => {
+    // The in-game quality menu requests a synchronous target refresh.
+    if (!event.isTrusted) return resize()
+    if (pendingResize) return
+    pendingResize = requestAnimationFrame(() => {
+      pendingResize = 0
+      resize()
+    })
+  })
   resize()
   function draw() {
     redraw = false
@@ -148,14 +165,52 @@ function start() {
     draw()
   }
   game.setSave(() => {
-    draw()
+    s.capturing = true
+    try {
+      draw()
+    } finally {
+      s.capturing = false
+    }
+    let recorded = false
+    if (
+      s.photo &&
+      s.mode === 'walk' &&
+      !s.express &&
+      [3, 4].includes(s.region) &&
+      ['blank', 'exposed'].includes(s.pocket.postcard?.phase)
+    ) {
+      const z = localZ(s)
+      const spot = sightsOutside[s.region].findIndex(([x, at]) => Math.hypot(s.x - x, z - at) < 4.1)
+      if (spot >= 0) {
+        const thumb = document.createElement('canvas')
+        const scale = Math.min(384 / screen.width, 256 / screen.height, 1)
+        thumb.width = Math.floor(screen.width * scale)
+        thumb.height = Math.floor(screen.height * scale)
+        thumb.getContext('2d')?.drawImage(screen, 0, 0, thumb.width, thumb.height)
+        recorded = exposeCard(s.pocket, {
+          line: s.region,
+          spot,
+          minute: Math.floor(s.minute),
+          weather: Math.max(0, ['sun', 'rain', 'storm', 'clearing'].indexOf(s.skyMode)),
+          image: thumb.toDataURL('image/jpeg', 0.73),
+        })
+        if (recorded) savePocket(s)
+      }
+    }
     const a = document.createElement('a')
     a.href = screen.toDataURL('image/png')
     a.download = '樱川町-' + new Date().toISOString().replace(/[:.]/g, '-') + '.png'
     a.click()
     audio.cue('snap')
     document.getElementById('flash').animate([{ opacity: 0.93 }, { opacity: 0 }], { duration: 360 })
-    game.note('照片已生成', 1.82)
+    game.note(
+      recorded
+        ? '拍到了 · 回站前邮局暗房冲印'
+        : ['blank', 'exposed'].includes(s.pocket.postcard?.phase) && s.region && !s.express
+          ? '照片已生成 · 走到标记取景点拍照，可印成明信片'
+          : '照片已生成',
+      recorded ? 3.2 : 2.15,
+    )
   })
   window.render_game_to_text = () => describe(s, renderer)
   // Explicit stepping pauses wall-clock simulation for repeatable screenshot tests.

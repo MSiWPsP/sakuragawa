@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { reflectionBuffer } from './display.js'
 import { surface, waterGrid } from './water.js'
 import { highlands, terrainSeed } from './terrain.js'
 import {
@@ -227,6 +228,14 @@ export function reflect(renderer, camera, s) {
   mirrorView(renderer, camera, s, waterMirror, reflection, uniforms.reflectedVP.value, -1.1, [water])
 }
 export function mirrorView(renderer, camera, s, mirror, target, vp, height, hide) {
+  const exact = s.capturing || (s.photo && !mobile)
+  let resized = false
+  if (mobile && target === reflection) {
+    const { width, height } = renderer.domElement
+    const [w, h] = reflectionBuffer(width, height, !!s.capturing)
+    resized = target.width !== w || target.height !== h
+    if (resized) target.setSize(w, h)
+  }
   const lastReflection = mirror.userData.last ?? -1
   if (
     s.t - lastReflection < (s.low ? 0.082 : 0.037) &&
@@ -236,7 +245,8 @@ export function mirrorView(renderer, camera, s, mirror, target, vp, height, hide
     Math.abs(mirror.userData.wet - s.wet) < 0.07 &&
     lastReflection >= 0 &&
     !renderer.shadowMap.needsUpdate &&
-    !s.photo &&
+    !exact &&
+    !resized &&
     Math.abs(mirror.rotation.y - camera.rotation.y) < 0.04 &&
     Math.abs(mirror.rotation.x + camera.rotation.x) < 0.04 &&
     Math.hypot(mirror.position.x - s.x, mirror.position.z - s.z) < 0.23
@@ -553,7 +563,8 @@ export function atmosphere(s, camera, renderer) {
     lastTime < 0 ||
     lastShadow.distanceToSquared(direction) > (s.low ? 0.000085 : 0.000006) ||
     Math.abs(s.minute - lastTime) > 3 ||
-    (s.photo && lastTime !== s.minute)
+    s.capturing ||
+    (s.photo && !mobile && lastTime !== s.minute)
   ) {
     lastShadow.copy(direction)
     lastTime = s.minute

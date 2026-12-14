@@ -1,3 +1,4 @@
+import { photoWeather, photoSpots, replyText } from './postcards.js'
 import { lines, stage, views, lineOf, localZ, sightsOutside } from './express.js'
 import { blossoms, drinks, hasFlowers, coffeeInHand, roomName } from './visits.js'
 import { clockText } from './climate.js'
@@ -130,11 +131,42 @@ function route(s) {
   ${button('quick-ride', '搭乘普通车 · 只坐一站', 'textBtn')}
   <footer>免费乘车 · 途中可坐下看风景，到站自动下车。</footer></div>`
 }
+function cardPaper(card) {
+  if (!card || card.phase === 'blank') return ''
+  const label = photoSpots[card.line - 3][card.spot]
+  const h = String(Math.floor(card.minute / 60)).padStart(2, '0')
+  const m = String(card.minute % 60).padStart(2, '0')
+  return `<figure class="postcardPaper">${card.image ? `<img src="${card.image}" alt="${label}的明信片照片">` : ''}
+  <figcaption><b>${stations[card.line]} · ${label}</b><span>${h}:${m} · ${photoWeather[card.weather]}</span></figcaption>
+  ${card.phase === 'replied' ? `<blockquote>${replyText(card)}</blockquote>` : ''}</figure>`
+}
+const cardStatus = {
+  blank: '空白明信片 · 在外站标记取景点按快门',
+  exposed: '已拍摄 · 回邮局暗房冲印',
+  printed: '已冲印 · 投进红邮筒',
+  sent: '已寄出 · 回邮局柜台收信',
+  replied: '收到回信',
+}
+function postOffice(s, icon) {
+  const card = s.pocket.postcard
+  const darkroom = s.near?.id === 'visit-darkroom'
+  const title = darkroom ? '红灯暗房' : '樱川邮局'
+  let content = !card || card.phase === 'replied' ? wide('visit-blank', '领一张空白明信片　·　免费') : ''
+  if (card?.phase === 'exposed')
+    content += darkroom
+      ? wide('visit-print', '让照片在红灯下显影　→')
+      : '<p>往店里走，到红灯下冲印明信片。</p>'
+  return `<div class="pad venue post"><div class="crest">${icon('camera')}</div><small>SAKURAGAWA POST　/　桜川郵便局</small>
+  <h1>${title}</h1><p>${darkroom ? '红灯亮着。照片从药水里一点点显影。' : '想寄一小段旅途？两条观光线的取景点都可以拍。'}</p>
+  ${card ? `<div class="bill"><b>${cardStatus[card.phase]}</b></div>` : ''}
+  ${cardPaper(card)}${content}${wide('close', '继续漫游')}</div>`
+}
 function venue(s, icon) {
   const r = s.room,
     p = s.pocket,
     flowers = hasFlowers(p),
     vase = p['vase' + r.id]
+  if (r.kind === 'post') return postOffice(s, icon)
   const cafe = r.kind === 'cafe',
     home = r.kind === 'home'
   const cost = cafe ? 280 : flowers ? 0 : 360
@@ -178,7 +210,7 @@ function venue(s, icon) {
   return `<div class="pad venue ${r.kind}"><div class="crest">${icon(r.icon)}</div><small>桜川町　/　${r.jp}</small><h1>${r.name}</h1>
  <div class="bill"><b>${roomName(s)}</b><span>余额　${money(p.yen)}</span></div>${content}</div>`
 }
-const bagCount = (p) => count(p.bag) + Number(!!p.sips) + Number(hasFlowers(p))
+const bagCount = (p) => count(p.bag) + Number(!!p.sips) + Number(hasFlowers(p)) + Number(!!p.postcard)
 function bag(s) {
   const p = s.pocket,
     t = p.ticket
@@ -189,6 +221,8 @@ function bag(s) {
   ${p.sips ? `<div class="bagLine"><b>${drinks[p.coffee]} · 剩 ${p.sips} 口</b>${button('coffee', coffeeInHand(s) ? '喝一口' : '拿出')}</div>` : ''}
   ${hasFlowers(p) ? `<div class="bagLine"><b>${blossoms[p.flowers]} · 花束</b>${button('visit-bouquet', '拿出')}</div>` : ''}
   ${bagCount(p) ? goods.map((g, i) => (p.bag[i] ? `<div class="bagLine">${product(g)}<b>${g.name} × ${p.bag[i]}</b>${button('carry-' + i, '拿出')}${button('eat-' + i, g.drink ? '喝掉' : '吃掉')}</div>` : '')).join('') : '<p>在春日便利店结账后，就能带上喜欢的食物去散步。</p>'}
+  ${p.postcard ? `<div class="bill"><b>${cardStatus[p.postcard.phase]}</b></div>${cardPaper(p.postcard)}` : ''}
+  ${p.lastPostcard ? `<details><summary>上一张明信片与回信</summary>${cardPaper(p.lastPostcard)}</details>` : ''}
   ${p.receipt ? button('receipt', '查看上次的购物小票　→', 'textBtn') : ''}
   <div class="ticket">${t ? `<small>乘车纪念　No. ${num(p.rides)}</small><h2>${stations[t.from]}　→　${stations[t.to]}</h2>${stamp}${button('stub', '拿出纪念车票　→')}` : '<b>樱川线</b><p>坐电车到站后，留下一张纪念车票。</p>'}
   <div class="punches">${stations.map((v, i) => `<span class="${p.visited & (1 << i) ? 'punched' : ''}">${v}</span>`).join('')}</div></div>
@@ -266,6 +300,12 @@ export function outingUI(s, change, icon) {
           ...p.bag,
           p.sips,
           p.flowers,
+          p.postcard?.phase,
+          p.postcard?.line,
+          p.postcard?.spot,
+          p.postcard?.minute,
+          p.postcard?.weather,
+          s.room?.kind === 'post' ? s.near?.id : '',
           p['vase' + s.room?.id],
           s.item?.id,
         ].join()

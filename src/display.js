@@ -38,3 +38,11 @@ export function mobileResolution() {
     },
   }
 }
+
+// Use the buffer's aspect ratio so a portrait screen gets extra vertical detail
+// without growing the reflection into a second full-size mobile viewport.
+export function reflectionBuffer(width, height, capture = false) {
+  const ratio = Math.sqrt((capture ? 308160 : 181440) / (width * height))
+  const edge = Math.min(ratio, 832 / Math.max(width, height), 1)
+  return [Math.max(1, Math.floor(width * edge)), Math.max(1, Math.floor(height * edge))]
+}

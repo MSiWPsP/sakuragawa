@@ -137,7 +137,7 @@ export function controls(game) {
         ')" data-to="' +
         i +
         '"><circle r="3.493" stroke="#fffdfa" stroke-width=".549" fill="#cc5672"/><text fill="white" y="1.274" font-size="3.62" text-anchor="middle" font-weight="bold">' +
-        ((i % sights.length) + 1) +
+        (i < sights.length ? i + 1 : i - sights.length + 1) +
         '</text></g>',
     )
     .join('')
@@ -279,7 +279,7 @@ export function controls(game) {
             '"><span class="seal">' +
             icon(p.icon) +
             '</span><div><b>' +
-            ((i % sights.length) + 1) +
+            (i < sights.length ? i + 1 : i - sights.length + 1) +
             '　' +
             p.name +
             '</b><small>' +

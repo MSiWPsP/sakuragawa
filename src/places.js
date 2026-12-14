@@ -428,6 +428,7 @@ function lanternWalk() {
 }
 function post(x, z) {
   at(x, 0, z, 0, () => {
+    action(0, 0, 1.55, 'postbox', '红邮筒 · 投递明信片')
     tube(0, 0.191, 0, 0.295, 0.365, dark)
     tube(0, 0.821, 0, 0.271, 1.123, '#df3527')
     tube(0, 1.375, 0, 0.315, 0.121, '#c2281f')

@@ -13,6 +13,7 @@ import { updateCats, catPositions } from './cats.js'
 import { updateShelter } from './shelter.js'
 import { climate, setMinute, forecast, tickClimate, climateState, weatherNames } from './climate.js'
 import { obstacles, interactions, TAU, sin, cos, clamp, mix } from './kit.js'
+import { moveCard } from './postcards.js'
 import { stops, railX } from './rail.js'
 import { heightAt, bridges } from './places.js'
 import { audio } from './sound.js'
@@ -364,6 +365,18 @@ export function walk(screen, life) {
     if (a?.id === 'cat' && s.petView) return
     if (!a) return
     if (a.id.startsWith('visit-')) return venue(a.id.slice(6))
+    if (a.id === 'postbox') {
+      if (moveCard(s.pocket, 'printed', 'sent')) {
+        savePocket(s)
+        audio.cue('stamp')
+        note('寄出啦。下次到邮局柜台取回信。', 3)
+      } else
+        note(
+          s.pocket.postcard?.phase === 'sent' ? '已经寄出，回信在邮局柜台。' : '这里收冲印好的明信片。',
+          2.6,
+        )
+      return
+    }
     s.started = true
     if (a.id.startsWith('rail')) {
       secondary()
@@ -586,7 +599,10 @@ export function walk(screen, life) {
         const room = roomAt(s.x, s.z)
         if (room && room !== s.room) {
           audio.cue('shop')
-          note(room.name + ' · ' + room.tip, 2.2)
+          if (room.kind === 'post' && moveCard(s.pocket, 'sent', 'replied')) {
+            savePocket(s)
+            note('柜台上有一封给你的回信。', 3)
+          } else note(room.name + ' · ' + room.tip, 2.2)
         }
         s.room = room || null
         if (s.waiting >= 0 && (s.x < 7.6 || s.x > 11.6 || Math.abs(s.z - stops[s.waiting]) > 7.35)) {
