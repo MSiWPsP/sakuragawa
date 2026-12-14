@@ -7,7 +7,9 @@ import {
   stage,
   views,
   stationZ,
+  localZ,
 } from './express.js'
+import { venueAt, venueSheet } from './terminal-venues.js'
 import { rooms, roomAt, visitActions, coffeeInHand, coffee, roomPrompt } from './visits.js'
 import { updateCats, catPositions } from './cats.js'
 import { updateShelter } from './shelter.js'
@@ -212,6 +214,8 @@ export function walk(screen, life) {
     s.eye = heightAt(s.x, s.z) + 1.59
     s.zone = sights[i] ? i : 0
     s.room = null
+    s.terminalVenue = null
+    s.townAction = ''
     s.moved = i !== 0
     s.started = true
     s.until = 0
@@ -346,6 +350,10 @@ export function walk(screen, life) {
       return
     }
     if (s.near?.id === 'return') return express.start(s.region)
+    if (s.near?.id === 'town-venue' && s.terminalVenue) {
+      s.townAction = ''
+      return panel('town-venue')
+    }
     if (s.near?.id === 'look') {
       s.yaw = s.near.yaw
       s.pitch = s.near.pitch
@@ -590,7 +598,13 @@ export function walk(screen, life) {
         s.bob += dt * s.speed * 2.812
       }
       if (s.region) {
-        s.near = regionalPrompt(s)
+        const here = venueAt(s.region, s.x, localZ(s))
+        if (here !== s.terminalVenue) {
+          s.townAction = ''
+          if (here) note(here.name, 1.5)
+        }
+        s.terminalVenue = here
+        s.near = here ? { id: 'town-venue', name: here.name + ' · 查看' } : regionalPrompt(s)
       } else {
         const inside = s.x < -4.17 && s.x > -13.81 && s.z < 6.84 && s.z > -0.09
         if (inside && !s.inside) audio.cue('shop')
@@ -670,6 +684,15 @@ export function walk(screen, life) {
   }
   let save = () => {}
   function command(id) {
+    if (id.startsWith('town-')) {
+      const action = id.slice(5)
+      if (s.panel !== 'town-venue' || !s.terminalVenue) return
+      if (!venueSheet(s.terminalVenue, '', s).buttons.some(([key]) => key === action)) return
+      s.townAction = action
+      if (action === 'gate' || action === 'mill') s.millGate = !s.millGate
+      audio.cue(action === 'bell' ? 'harbor-bell' : 'pick')
+      return
+    }
     if (id.startsWith('visit-')) return venue(id.slice(6))
     if (id === 'coffee') {
       panel()
@@ -708,6 +731,7 @@ export function walk(screen, life) {
       s.z = stationZ(s.region) + 2.2
       s.yaw = 0.52
       s.pitch = 0
+      s.terminalVenue = null
       s.near = regionalPrompt(s)
       return
     }
@@ -797,7 +821,7 @@ export function walk(screen, life) {
       return
     }
     if (id === 'home') {
-      if (s.express) express.finish()
+      if (s.express) express.finish(false)
       warp(0)
       return
     }
@@ -991,6 +1015,8 @@ export function describe(s, renderer) {
     region: s.region,
     express: s.express ? { ...s.express, landmark: stage(s.express.line, s.express.d) } : null,
     area: s.region ? destinations[s.region] : s.room?.name || sights[s.zone].name,
+    terminalVenue: s.terminalVenue?.name,
+    local: s.region ? [s.x, localZ(s)].map((x) => +x.toFixed(2)) : undefined,
     room: s.room?.name,
     open: s.room?.open,
     lan: s.networkState,

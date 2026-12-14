@@ -3,6 +3,8 @@ import { scene, mobile } from './kit.js'
 import { mirrorView, reflectionsEnabled } from './sky.js'
 import { asphalt, stone } from './street.js'
 import { roofTexture, roofGLSL, roofEdges } from './shelter.js'
+import { terminalVenues } from './terminal-venues.js'
+import { stationZ } from './express.js'
 
 // Wet pavement uses a separate virtual camera at street level. The river
 // mirror is lower and cannot give a correct contact point for a pedestrian.
@@ -76,6 +78,8 @@ uniform float seconds,drizzle,wind,trainZ;
 uniform bool held;
 uniform vec3 parasols[15];
 uniform int parasolCount;
+uniform int terminalRoofCount;
+uniform vec4 terminalRoofs[6];
 varying vec2 shape;
 varying float opacity;
 void main(){
@@ -91,6 +95,11 @@ void main(){
   float floorY=river?-1.1:.0;
   float h=abs(p.y)<50.?shelter(p):(abs(p.x-9.6)<2.22&&abs(abs(p.y+2.)-1080.)<10.6?3.77:0.);
   if(abs(p.x-5.73)<1.46&&abs(p.y-trainZ)<10.58) h=max(h,3.41);
+  for(int i=0;i<6;i++){
+    if(i>=terminalRoofCount) break;
+    vec4 r=terminalRoofs[i];
+    if(all(lessThan(abs(p-r.xy),r.zw))) h=max(h,2.96);
+  }
   vec3 pos=vec3(p.x,y,p.y);
   float r=length(p-cameraPosition.xz);
   float d=length(pos-cameraPosition);
@@ -173,6 +182,8 @@ export function rainfall(camera) {
     held: { value: false },
     parasols: { value: Array.from({ length: 15 }, () => new T.Vector3()) },
     parasolCount: { value: 0 },
+    terminalRoofCount: { value: 0 },
+    terminalRoofs: { value: Array.from({ length: 6 }, () => new T.Vector4()) },
     lightness: { value: 0 },
     roofHeight: { value: roofTexture() },
     skyTint: { value: new T.Color() },
@@ -195,6 +206,7 @@ export function rainfall(camera) {
   }
   const drips = streaks(dripVertex, border, uniforms)
   const street = [asphalt, stone]
+  let lastRoofLine = -1
   return {
     uniforms,
     update(renderer, s) {
@@ -203,6 +215,17 @@ export function rainfall(camera) {
       u.wind.value = s.wind
       u.trainZ.value = s.rail.z
       u.held.value = s.shade
+      const roofLine = s.express ? 0 : s.region
+      if (roofLine !== lastRoofLine) {
+        const rooms = (terminalVenues[roofLine] || []).filter((v) => v.d && v.w)
+        u.terminalRoofCount.value = Math.min(rooms.length, 6)
+        rooms
+          .slice(0, 6)
+          .forEach((v, i) =>
+            u.terminalRoofs.value[i].set(v.x, stationZ(roofLine) + v.z, v.d / 2, v.w / 2),
+          )
+        lastRoofLine = roofLine
+      }
       let count = 0
       for (const f of s.life.locals)
         if (!f.resting && f.canopy > 0.7 && f.body.visible && count < u.parasols.value.length)

@@ -1,3 +1,4 @@
+import { terminalVenues, venueSheet } from './terminal-venues.js'
 import { photoWeather, photoSpots, replyText } from './postcards.js'
 import { lines, stage, views, lineOf, localZ, sightsOutside } from './express.js'
 import { blossoms, drinks, hasFlowers, coffeeInHand, roomName } from './visits.js'
@@ -96,14 +97,23 @@ function railMap(s) {
   const e = s.express,
     i = lineOf(s),
     l = lines[i]
-  const map = `<svg class="regionMap" viewBox="-47 -46 94 92"><rect x="-47" y="-46" width="94" height="92" fill="#bfd5a0"/>
+  const map = `<svg class="regionMap" viewBox="-48 -53 98 106"><rect x="-47" y="-46" width="94" height="92" fill="#bfd5a0"/>
  <path d="M-16 -48V48M-46 -16H45M-46 16H45" stroke="#fff4d5" stroke-width="4"/>
  ${i === 3 ? '<path d="M-32 -47V47" stroke="#f2dbac" stroke-width="19"/><path d="M-42 -47V47" stroke="#6db8ce" stroke-width="12"/>' : '<path d="M-27 -44V-21M-27 -11V11" stroke="#e7ae37" stroke-width="11"/>'}
+ ${terminalVenues[i].length ? `<path d="${i === 3 ? 'M14 -16V16H-13V-16Z' : 'M21 -16V16H-17V-16Z'}" fill="none" stroke="#805244" stroke-width="1.05" stroke-dasharray="2 2"/>` : ''}
  <path d="M5.73 -48V48" stroke="#695b50" stroke-width="2.6"/><path d="M5.73 -48V48" stroke="#eee" stroke-width="1.3" stroke-dasharray="1 1"/>
- ${[...sightsOutside[i], [9, 0, stations[i] + '站']].map(([x, z, n]) => `<circle cx="${x}" cy="${z}" r="1.6" fill="${l.tint}"/><text x="${x}" y="${z - 3}" font-size="3.3" text-anchor="middle" stroke="#fff9e9" stroke-width=".86" paint-order="stroke" fill="#17374b" font-weight="700">${n}</text>`).join('')}
+ ${[...sightsOutside[i], ...terminalVenues[i].map((v) => [v.x, v.z, v.name]), [9, 0, stations[i] + '站']].map(([x, z, n]) => `<circle cx="${x}" cy="${z}" r="1.6" fill="${l.tint}"/><text x="${x}" y="${z - 3}" font-size="3.3" text-anchor="middle" stroke="#fff9e9" stroke-width=".86" paint-order="stroke" fill="#17374b" font-weight="700">${n}</text>`).join('')}
  <g id="awayFriends"></g><g transform="translate(${s.x} ${localZ(s)}) rotate(${(-s.yaw * 180) / Math.PI})"><path d="M0 -3L-2 2L0 1L2 2Z" fill="#e24560" stroke="white" stroke-width=".55"/></g></svg>`
   return `${e ? art : ''}<div class="pad" style="--accent:${l.tint}"><small>${l.code}　/　${l.latin}</small><h1>${e ? stations[s.trip.from] + ' → ' + stations[s.trip.to] : stations[i] + ' · 散策'}</h1>
- ${e ? `<div class="trackList">${l.stages.map(([at, n]) => `<span class="${stage(i, e.d) === n ? 'here' : ''}">${n}</span>`).join('')}</div><p>按 E 在左右车窗、前方展望和车内切换。按 Q 入座，按 P 拍照。推摇杆或按方向键可以离开观景位。</p>${wide('close', '继续观景')}${button('guided', '自动选择观景位置', 'textBtn')}${button('fast-arrive', '跳过沿途风景，直接到站', 'textBtn')}` : `${map}<p>沿路散步，靠近地标时可取景拍照。返回站台乘坐观光电车。</p>${s.near?.id === 'return' ? wide('express' + i, '乘车返回樱川町　→') : wide('platform', '前往站台　→')}${button('home', '快速返回樱川町', 'textBtn')}`}</div>`
+ ${e ? `<div class="trackList">${l.stages.map(([at, n]) => `<span class="${stage(i, e.d) === n ? 'here' : ''}">${n}</span>`).join('')}</div><p>按 E 在左右车窗、前方展望和车内切换。按 Q 入座，按 P 拍照。推摇杆或按方向键可以离开观景位。</p>${wide('close', '继续观景')}${button('guided', '自动选择观景位置', 'textBtn')}${button('fast-arrive', '跳过沿途风景，直接到站', 'textBtn')}` : `${map}<p>${terminalVenues[i].length ? '沿虚线绕一圈，两处平交道口都可过轨。带屋名的建筑可以步行进入。' : '沿路散步，靠近地标时可取景拍照。'}返回站台乘坐观光电车。</p>${s.near?.id === 'return' ? wide('express' + i, '乘车返回樱川町　→') : wide('platform', '前往站台　→')}${button('home', '快速返回樱川町', 'textBtn')}`}</div>`
+}
+function terminalVisit(s, icon) {
+  const v = s.terminalVenue
+  if (!v) return ''
+  const data = venueSheet(v, s.townAction, s)
+  return `<div class="pad venue terminal-visit"><div class="crest">${icon('water')}</div><small>${v.subtitle}</small><h1>${v.name}</h1><p>${data.story}</p>
+  ${data.buttons.map(([id, label]) => wide('town-' + id, label)).join('')}${data.result ? `<div class="terminal-note" aria-live="polite">${data.result}</div>` : ''}
+  ${wide('close', '继续漫游')}</div>`
 }
 function route(s) {
   const from = platform(s),
@@ -231,7 +241,16 @@ function bag(s) {
 export function outingUI(s, change, icon) {
   change('ticketInHand', s.body?.prop === 8, (v) => document.body.toggleAttribute('data-ticket', v))
   change('tasting', s.item?.kind === 'eat', (v) => document.body.toggleAttribute('data-tasting', v))
-  const modal = ['shop', 'checkout', 'receipt', 'pass', 'pocket', 'venue', 'railmap'].includes(s.panel)
+  const modal = [
+    'shop',
+    'checkout',
+    'receipt',
+    'pass',
+    'pocket',
+    'venue',
+    'railmap',
+    'town-venue',
+  ].includes(s.panel)
   const trip = s.mode === 'ride',
     origin = platform(s),
     p = s.pocket
@@ -292,6 +311,9 @@ export function outingUI(s, change, icon) {
     modal
       ? [
           s.panel,
+          s.terminalVenue?.id,
+          s.townAction,
+          s.millGate,
           s.destination,
           ...s.cart,
           p.yen,
@@ -323,15 +345,17 @@ export function outingUI(s, change, icon) {
         `<button data-do="close" class="close" aria-label="关闭">${icon('x')}</button>` +
         (s.panel === 'railmap'
           ? railMap(s)
-          : s.panel === 'venue'
-            ? venue(s, icon)
-            : s.panel === 'shop'
-              ? storeFront(s)
-              : s.panel === 'pass'
-                ? route(s)
-                : s.panel === 'pocket'
-                  ? bag(s)
-                  : receipt(s))
+          : s.panel === 'town-venue'
+            ? terminalVisit(s, icon)
+            : s.panel === 'venue'
+              ? venue(s, icon)
+              : s.panel === 'shop'
+                ? storeFront(s)
+                : s.panel === 'pass'
+                  ? route(s)
+                  : s.panel === 'pocket'
+                    ? bag(s)
+                    : receipt(s))
       el.scrollTop = top
     },
   )

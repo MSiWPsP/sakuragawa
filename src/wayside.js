@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { coastRadius, islands, lighthouse } from './bay.js'
+import { buildHarborTown } from './harbor-town.js'
 import { bankDistance, riverCenter, riverWidth } from './route-landform.js'
 import {
   triangle,
@@ -214,7 +215,8 @@ function station(line) {
   }
   if (line === 3) {
     beacon(-27, -20, 12)
-    for (let k of [-31, -21, -8, 5, 25, 35]) cottage(21, k, -pi / 2, seed(k), k % 2 ? 4.92 : 3.18)
+    for (let k of [-31, -8, 25, 35]) cottage(21, k, -pi / 2, seed(k), k % 2 ? 4.92 : 3.18)
+    buildHarborTown()
     box(-9, 0.011, 0, 4, 0.029, 99, '#dab78b')
     for (let j = -9; j <= 9; j++) {
       const z = j * 5

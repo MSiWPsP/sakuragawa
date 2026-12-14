@@ -1,6 +1,7 @@
 import { clamp, pi, mix } from './kit.js'
 import { audio } from './sound.js'
 import { recordRide, stations, stops } from './journey.js'
+import { venueFits } from './terminal-venues.js'
 
 export const length = 1080
 export const lines = {
@@ -98,13 +99,19 @@ export function ground(s, x, z) {
 }
 export function regionalFits(s, x, z) {
   const t = z - stationZ(s.region)
-  if (x < (s.region === 3 ? -38 : -42) || x > 41 || Math.abs(t) > 41) return false
+  if (
+    x < (s.region === 3 ? -38 : -42) ||
+    x > (s.region === 3 ? 46 : 41) ||
+    Math.abs(t) > (s.region === 3 ? 49 : 41)
+  )
+    return false
   if (Math.abs(x - 5.73) < 1.94 && Math.abs(Math.abs(t) - 16) > 2.8) return false
   if (Math.abs(x - 10.91) < 0.42 && Math.abs(t) < 11 && Math.abs(t - Math.round(t / 5) * 5) < 0.46)
     return false
   if (s.region === 3) {
     if (Math.hypot(x + 27, t + 20) < 2.2) return false
-    if (x > 16 && [-31, -21, -8, 5, 25, 35].some((k) => Math.abs(t - k) < 3.9) && x < 25) return false
+    if (x > 16 && [-31, -8, 25, 35].some((k) => Math.abs(t - k) < 3.9) && x < 25) return false
+    if (!venueFits(s.region, x, t)) return false
   } else {
     if (Math.hypot(x - 26, t - 19) < 2.4) return false
     if (x > 16 && x < 26 && Math.abs(t + 23) < 4.5) return false
@@ -182,10 +189,10 @@ export function expressService(s, stop, note, panel) {
     audio.cue('rail')
     note('开往 ' + stations[to] + ' · 按 E 切换观景视角', 3)
   }
-  function finish() {
+  function finish(credit = true) {
     const to = s.trip.to
     Object.assign(rail, { z: stationZ(to), i: to, dir: 1, travel: false, timer: 16, doors: 1 })
-    recordRide(s)
+    if (credit) recordRide(s)
     stop()
     s.mode = 'walk'
     s.region = to === 1 ? 0 : to
@@ -197,8 +204,10 @@ export function expressService(s, stop, note, panel) {
     s.eye = 1.72
     s.express = s.trip = null
     s.seat = s.aisle = 0
-    audio.cue('arrive')
-    note('到站 · ' + stations[to] + '　纪念车票已收藏', 3.2)
+    if (credit) {
+      audio.cue('arrive')
+      note('到站 · ' + stations[to] + '　纪念车票已收藏', 3.2)
+    }
   }
 
   function tick(dt) {

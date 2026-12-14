@@ -22,9 +22,10 @@ export function updateShelter(s) {
     s.mode === 'ride'
       ? '电车'
       : s.region
-        ? Math.abs(s.x - 9.6) < 2.1 && Math.abs(s.z - (s.region === 3 ? -1082 : 1078)) < 10
-          ? '站台'
-          : ''
+        ? s.terminalVenue?.name ||
+          (Math.abs(s.x - 9.6) < 2.1 && Math.abs(s.z - (s.region === 3 ? -1082 : 1078)) < 10
+            ? '站台'
+            : '')
         : s.inside
           ? '便利店'
           : s.room?.name || covered(s.x, s.z)

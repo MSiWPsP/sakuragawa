@@ -2150,3 +2150,15 @@ body[data-tasting] #notice {
   body[data-express] #trip:not([hidden]) + #locator #place { display: none; }
   body[data-express] #sideActions { bottom: max(14px, env(safe-area-inset-bottom)); }
 }
+
+.terminal-visit .crest { background: #3d6670; color: #fffbea; }
+.terminal-visit .go { border-color: #d9d9c9; }
+.terminal-note {
+  margin: 10px 0;
+  padding: 10px 13px;
+  color: #3c4a51;
+  background: #eaf0ed;
+  border-left: 3px solid #63868b;
+  border-radius: 5px;
+  font-family: serif;
+}

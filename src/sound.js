@@ -159,6 +159,17 @@ export const audio = {
       tone(385, 0.04, 0.157, 0.069, 70, 'triangle')
       return
     }
+    if (what === 'harbor-bell') {
+      for (const [n, t, level] of [
+        [520, 0, 0.14],
+        [1184, 0, 0.078],
+        [1657, 0, 0.031],
+        [520, 0.43, 0.053],
+        [1184, 0.43, 0.028],
+      ])
+        tone(n, 1.28, level, t, n, 'triangle')
+      return
+    }
     if (what === 'fortune') {
       ;[392, 786, 1177, 1564, 2090].forEach((h, i) => tone(h, 4 - i * 0.41, 0.169 / (1 + i * 0.61)))
       return
