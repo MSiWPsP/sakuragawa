@@ -168,7 +168,7 @@ export function landscapes(town) {
     root.position.set(x, y, z).applyQuaternion(root.quaternion).multiplyScalar(-1)
     root.position.x += 5.73
     root.position.z += z
-    if (line === 3) coastFrame(root)
+    coastFrame(root)
     town.visible = d < 250
     approaches.visible = d < 435
     const outward = T.MathUtils.smoothstep(d, 60, 225)
@@ -179,9 +179,16 @@ export function landscapes(town) {
     sea.visible = water && !town.visible
     sea.position.set(0, -1.1 - y, z)
     if (line === 3 && town.visible && d > 28 && d < 165) s.waterLevel = -1.1 - y
-    if (sea.visible && (line === 3 ? d > 366 : d > 500 && d < 645)) s.waterLevel = sea.position.y
+    if (sea.visible && (line === 3 ? d > 366 : d > 480 && d < 668)) s.waterLevel = sea.position.y
     const dark = line === 3 ? tunnel(d) : 0
-    scene.fog.density = T.MathUtils.lerp(scene.fog.density, 0.008 + s.cloud * 0.009, outward)
+    // Keep silhouettes readable from the carriage: long sightlines over the sea,
+    // softer overlapping ridges inland, and reduced visibility in actual rain.
+    const visibility = line === 3 ? 0.0062 : 0.0079
+    scene.fog.density = T.MathUtils.lerp(
+      scene.fog.density,
+      visibility + s.cloud * 0.012 + s.rain * 0.007,
+      outward,
+    )
     if (dark > 0) {
       sun.intensity *= 1 - dark * 0.98
       ambient.intensity *= 1 - dark * 0.65

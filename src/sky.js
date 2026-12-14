@@ -119,6 +119,7 @@ const uniforms = {
   night: { value: 0 },
   rainfall: { value: 0 },
   cover: { value: 0 },
+  routeAir: { value: 0 },
   flash: { value: 0 },
   solar: { value: 1 },
   moon: { value: V() },
@@ -137,7 +138,7 @@ const sky = new T.Mesh(
     fragmentShader: `
  uniform sampler2D cloud,ridge;
  uniform vec3 high,low,haze,wash,sun,moon;
- uniform float cover,flash,solar;
+ uniform float cover,flash,solar,routeAir;
  uniform float time,night;
  varying vec3 v;
  float hash(vec2 p){vec3 j=fract(p.xyx*vec3(.1031,.103,.0973));j+=dot(j,j.yzx+33.33);return fract((j.x+j.y)*j.z);}
@@ -150,6 +151,18 @@ const sky = new T.Mesh(
   float a=atan(d.x,-d.z), y=d.y;
   vec3 col=mix(haze,mix(low,high,smoothstep(.08,.82,y)),smoothstep(-.02,.32,y));
   float dt=distance(d,sun);
+  if(routeAir>.001){
+   // Separate high wisps from the painted lower cloud deck, and light the
+   // horizon facing the sun without raising exposure across the entire sky.
+   vec2 wind=vec2(time*.008,time*.003);
+   vec2 air=d.xz/max(.17,y+.24);
+   float ribbons=.68*mist(air*vec2(1.6,4.6)+wind)+.32*mist(air*vec2(3.4,9.4)-wind);
+   float wisp=smoothstep(.61,.83,ribbons)*smoothstep(.18,.42,y)*(1.-smoothstep(.67,.96,y));
+   float warm=4.*night*(1.-night);
+   float facing=exp(-2.7*dt);
+   col+=routeAir*exp(-8.5*abs(y-.04))*facing*solar*mix(vec3(.08,.12,.15),vec3(.28,.103,.051),warm);
+   col=mix(col,mix(high*.64,vec3(1.,.77,.53),.37+.52*warm*facing),routeAir*wisp*(1.-night*.86)*.34);
+  }
   vec2 stars=vec2(a,y)*132.;
   col+=night*night*step(.993,hash(floor(stars)))*(1.-smoothstep(.0,.28,length(fract(stars)-.5)))*smoothstep(.12,.44,y);
   float lunar=distance(d,moon);
@@ -191,6 +204,7 @@ Object.assign(uniforms, {
   reflected: { value: reflection.texture },
   reflectedVP: { value: new T.Matrix4() },
   reflectionWeight: { value: 0 },
+  river: { value: 0 },
 })
 const water = surface(uniforms)
 export function reflectionsEnabled(s) {
@@ -273,7 +287,14 @@ export const sun = new T.DirectionalLight(),
   ambient = new T.HemisphereLight()
 scene.add(sun, ambient, sun.target)
 sun.castShadow = true
-Object.assign(sun.shadow.camera, { left: -46, right: 46, top: 48, bottom: -48, near: 5, far: 210 })
+Object.assign(sun.shadow.camera, {
+  left: -46,
+  right: 46,
+  top: 48,
+  bottom: -48,
+  near: 5,
+  far: 210,
+})
 sun.shadow.mapSize.set(4096, 4096)
 sun.shadow.bias = -0.00011
 sun.shadow.normalBias = 0.031
@@ -462,6 +483,10 @@ export function atmosphere(s, camera, renderer) {
   const u = smooth(hr, start, end)
   const night = (s.night = mix(a[10], b[10], u))
   const cover = s.cloud
+  const route = s.express?.line ?? s.region
+  const distance = s.express?.d ?? 1080
+  uniforms.river.value = route === 4 ? smooth(distance, 455, 500) * (1 - smooth(distance, 646, 695)) : 0
+  uniforms.routeAir.value = route ? smooth(distance, 95, 185) * (1 - cover * 0.88) : 0
   s.lamps = clamp(smooth(night, 0.14, 0.94) + 0.44 * cover, 0, 1)
   s.gold = (1 - Math.abs(night * 2 - 1)) * (1 - cover)
   uniforms.time.value = s.t

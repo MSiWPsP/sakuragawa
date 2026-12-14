@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { coastRadius, islands, lighthouse } from './bay.js'
+import { bankDistance, riverCenter, riverWidth } from './route-landform.js'
 import {
   triangle,
   ring,
@@ -33,8 +34,14 @@ const stone = new T.DodecahedronGeometry(1, 0)
 const leaves = new T.IcosahedronGeometry(1, 0)
 const round = new T.SphereGeometry(1, 10, 7)
 const glow = glowMat(0.65, 1.8)
-const terrain = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
-const grain = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
+const terrain = new T.MeshLambertMaterial({
+  vertexColors: true,
+  side: T.DoubleSide,
+})
+const grain = new T.MeshLambertMaterial({
+  vertexColors: true,
+  side: T.DoubleSide,
+})
 const time = { value: 0 }
 grain.onBeforeCompile = (shader) => {
   shader.uniforms.travelTime = time
@@ -255,7 +262,10 @@ function gateway(line) {
       0.303,
       4.44,
       0.96,
-      label(sea ? '七 里 海 岸' : '稲 穂 原', ink, cream, 4.625, { size: 0.7, font: 'jp' }),
+      label(sea ? '七 里 海 岸' : '稲 穂 原', ink, cream, 4.625, {
+        size: 0.7,
+        font: 'jp',
+      }),
     )
     plane(
       0,
@@ -470,7 +480,10 @@ function earth(line, a, b) {
       if (t < 114 && r > 3) return [Math.max(-3, (t - 114) * 0.2 - 0.03 * Math.min(r, 28)), '#ad9e76']
       if (t > 205 && t < 374 && r > 14) {
         const cape = 1 - T.MathUtils.smoothstep(r, 14 + 4 * sin(t * 0.093), 58 + 9 * sin(t * 0.114))
-        return [cape * (Y(line, t) + 11 + 3 * sin(t * 0.16 + r * 0.12)) - 2.7, '#436753']
+        const foot = cape * (Y(line, t) + 11 + 3 * sin(t * 0.16 + r * 0.12)) - 2.7
+        const ledge = 0.72 * sin(foot * 1.18 + t * 0.047) * T.MathUtils.smoothstep(r, 15, 26)
+        const rock = foot < 4 ? '#897b64' : cos(foot * 0.8 + t * 0.068) > 0.44 ? '#667467' : '#436753'
+        return [foot + ledge, rock]
       }
       if (t >= 370 && t < 760) return [-3, '#456d6a']
       if (t >= 760 && x < -5) return [-2, '#bcaf84']
@@ -489,7 +502,29 @@ function earth(line, a, b) {
             (1 - T.MathUtils.smoothstep(r, 60, 135)),
           '#52804e',
         ]
-    } else if (t >= 508 && t <= 640) return [-2, '#4e8664']
+    } else {
+      const distance = bankDistance(X(line, t) + x, Z(line, t))
+      if (t > 485 && t < 670) {
+        const edge = T.MathUtils.smoothstep(distance, -4.5, 4)
+        const meadow = T.MathUtils.smoothstep(distance, 4, 20)
+        const bed = -2.8 + 0.22 * sin(x * 0.16 + t * 0.19)
+        const bridge = onBridge(line, t)
+        const floodplain = 0.69 * sin(x * 0.052 + t * 0.063) + 0.45 * cos(x * 0.14 - t * 0.083)
+        const margin = -0.18 + floodplain * meadow
+        const approach = T.MathUtils.smoothstep(distance, 19, 37)
+        const safeTrack = bridge ? 0 : Math.max(0, Y(line, t) - 0.21) * clamp((6 - r) * 0.33, 0, 1)
+        return [
+          T.MathUtils.lerp(T.MathUtils.lerp(bed, margin, edge), r > 28 ? hills : safeTrack, approach),
+          distance < -2 ? '#576f55' : distance < 3 ? '#9b9672' : distance < 13 ? '#829a59' : '#88a65a',
+        ]
+      }
+      if (r > 30 && t >= 183 && t < 1020) {
+        const slope = T.MathUtils.smoothstep(r, 30, 55)
+        const ridges = sin((t + x * 0.57 + sin(x * 0.076) * 9) * 0.125)
+        const contour = 0.88 * slope * ridges
+        return [hills + contour, hills > 14 ? '#587e66' : ridges > 0.34 ? '#a0ae64' : '#719947']
+      }
+    }
     const y = r > 31 ? hills : Math.max(0, Y(line, t) - 0.18) * clamp((6 - r) * 0.33, 0, 1)
     return [
       y,
@@ -713,6 +748,39 @@ function island([x, z, w, h, crest], light) {
     if (!light || p[0] < x + 2) maritimePine(...p, 2.15 + 2.71 * rand(), rand)
   }
   if (!light) return
+  // The lighthouse has a small service landing and a stepped path up the
+  // rocky face facing the carriage. Fit the path to the same cliff rings.
+  const angle = 0.53
+  const shoreRadius = coastRadius(angle, x)
+  const point = (radius, y) => rim(angle, radius * shoreRadius, y)
+  const ringHeights = [
+    [0.48, summit - 0.16],
+    [0.69, crest * (0.56 + 0.08 * sin(7 * angle)) - 1.1],
+    [0.85, 0.17 * crest - 0.95],
+    [1, -1.1],
+  ]
+  const a = point(0, 0),
+    b = point(1, 0)
+  const yaw = Math.atan2(a[2] - b[2], b[0] - a[0])
+  for (let i = 0; i < 13; i++) {
+    const r = 0.46 + i * 0.042
+    const hi = Math.max(
+      1,
+      ringHeights.findIndex(([radius]) => radius >= r),
+    )
+    const [r0, y0] = ringHeights[hi - 1],
+      [r1, y1] = ringHeights[hi]
+    const y = T.MathUtils.lerp(y0, y1, clamp((r - r0) / (r1 - r0), 0, 1)) + 0.13
+    box(...point(r, Math.max(y, -0.37)), 0.78, 0.15, 1.06, i % 3 ? '#b8a58a' : '#918376', detail, 0, yaw)
+  }
+  for (let i = 0; i < 8; i++) {
+    const p = point(0.99 + i * 0.035, -0.36)
+    box(...p, 0.51, 0.14, 1.27, i % 2 ? '#9f7c53' : '#89674b', detail, 0, yaw)
+    if (i % 3 === 0) {
+      const q = [sin(yaw) * 0.49, 0, cos(yaw) * 0.49]
+      for (const side of [-1, 1]) tube(p[0] + q[0] * side, -0.98, p[2] + q[2] * side, 0.07, 1.55, wood)
+    }
+  }
   at(x, summit, z, 0, () => {
     tube(0, 0.18, 0, 2.64, 0.48, '#c6b499', 2.53, 24)
     beacon(0, 0, 12)
@@ -877,11 +945,30 @@ function props(line, a, rand, rotors) {
         windmill(x - 38, 0, z, 15 + rand() * 5, rotors)
       if (d === 835) school(x - 32, z)
       if (d === 905) gate(x - 14, z, pi / 2)
-      if (d >= 530 && d < 635 && j === 2)
-        for (let k of [-1, 1]) {
-          stamp(round, x + k * 45, -3, z, 16, 5, 24, '#57935c', detail)
-          tree(x + k * 45, 1, z, 9)
+      if (d >= 505 && d < 650 && j === 2) {
+        // Leave the river open under the bridge. Group gravel and willow
+        // trees on the banks rather than making isolated green islands.
+        for (const px of [-76, -56, -34, 34, 56, 76]) {
+          const bankZ = riverCenter(px)
+          const width = riverWidth(px)
+          for (const side of [-1, 1]) {
+            const anchor = bankZ + side * (width + 5)
+            if (anchor < a - 2 || anchor >= a + 43) continue
+            const shore = anchor + side * rand() * 2
+            stamp(stone, px, -0.52, shore - side * 4, 1.8 + rand(), 0.77, 1.4, '#a29f82', detail)
+            tree(px + rand() * 3, -0.2, shore + side * 2, 4.8 + rand() * 2.8)
+            for (let i = 0; i < 4; i++)
+              tuft(px - 5 + i * 3, 0.16, shore + side * sin(i), 0.86, '#8d9d53')
+            for (let i = 0; i < 5; i++) {
+              const nx = px + i * 0.84 - 2
+              const nz = bankZ + side * (width + 1.1 + rand() * 1.8)
+              const tip = 0.37 + rand() * 0.5
+              rod([nx, -0.61, nz], [nx + 0.12, tip, nz - side * 0.19], 0.035, '#8c9a52', 0.01, detail, 4)
+              stamp(round, nx + 0.12, tip, nz - side * 0.19, 0.058, 0.145, 0.059, '#907650', detail)
+            }
+          }
         }
+      }
     }
   }
   if (a === 1080) {
@@ -889,7 +976,11 @@ function props(line, a, rand, rotors) {
     if (!sea) windmill(26, 0, Z(line, 1080) + 19, 21, rotors)
   }
 }
-const paddy = new T.MeshPhongMaterial({ vertexColors: true, specular: '#ffffdf', shininess: 42 })
+const paddy = new T.MeshPhongMaterial({
+  vertexColors: true,
+  specular: '#ffffdf',
+  shininess: 42,
+})
 export function section(line, index) {
   const a = index * 45,
     b = a + 45,
@@ -917,5 +1008,9 @@ export function section(line, index) {
   group.add(earth(line, index === 1 ? (line === 3 ? 39 : 51) : a, b))
   if (line === 4 && ((a >= 180 && a < 495) || (a >= 675 && a < 1025) || a === 1035 || a === 1080))
     fields(group, a, rand)
-  return { group, rotors, grass: group.children.find((o) => o.isInstancedMesh) }
+  return {
+    group,
+    rotors,
+    grass: group.children.find((o) => o.isInstancedMesh),
+  }
 }

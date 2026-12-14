@@ -95,7 +95,7 @@ export function surface(uniforms) {
       fromWorld: { value: new T.Matrix4() },
     },
     vertexShader: `
-   uniform float time,rainfall,bay;
+   uniform float time,rainfall,bay,river;
    uniform mat4 coastFrame;
    varying vec2 chart;
    varying float swell;
@@ -120,7 +120,7 @@ export function surface(uniforms) {
       vec3 c=amp*cos(phase);
       vec2 gradient=-vec2(dot(c,vec3(.43,-.19,.86)),dot(c,vec3(.16,.39,-.31)));
       slope=gradient*mat2(coastFrame[0].xz,coastFrame[2].xz);
-    }else if(offshore>0.){
+    }else if(river<.001 && offshore>0.){
       float amp=smoothstep(0.,2.4,offshore)*(1.-smoothstep(43.,90.,offshore))*(1.+.55*rainfall);
       vec3 w=vec3(dot(pos.xz,vec2(.28,1.31))-1.76*time,
                   dot(pos.xz,vec2(-.54,2.24))-2.13*time,
@@ -136,7 +136,7 @@ export function surface(uniforms) {
   #include <packing>
   uniform float time,night,cover,rainfall,solar,flash,reflectionWeight;
   uniform sampler2D ripple,eddies,reflected,shadowTex,shelf;
-  uniform float bay;
+  uniform float bay,river;
   varying vec2 chart;
   varying float swell;
   uniform mat4 reflectedVP,fromWorld;
@@ -155,7 +155,7 @@ export function surface(uniforms) {
     return s;
   }
   void main(){
-   vec2 p=mix(pos.xz,chart,bay);
+   vec2 p=mix(pos.xz,chart,max(bay,step(.001,river)));
    vec3 eye=normalize(cameraPosition-pos);
    float d=length(cameraPosition-pos);
    float off=p.y< -1024.?max(.01,-40.5-p.x):p.y>300.?12.:-41.-p.y;
@@ -256,9 +256,13 @@ export function surface(uniforms) {
      vec3 lagoon=mix(ocean,vec3(.078,.568,.529)*wash,brine*.87);
      lagoon=mix(lagoon,deep*.34,night*night);
      lagoon*=1.-.29*cover;
-     float fresnel=.14+.52*grazing;
+     // At a glancing angle the far bay inherits colour from the sky;
+     // the near shelf keeps its green water instead of a uniform blue overlay.
+     float fresnel=.13+.56*grazing;
      vec3 surf=mix(lagoon,reflection*vec3(.78,.91,1.),fresnel*(.65+.35*reflectionWeight));
-     surf*=.86+.12*a.a+.09*b.g;
+     float nearDetail=1.-smoothstep(28.,154.,d);
+     surf*=.93+nearDetail*(.13*(a.a-.44)+.11*(b.g-.42));
+     surf=mix(surf,light*vec3(.68,.80,.94),smoothstep(105.,273.,d)*grazing*.24);
      vec3 key=normalize(mix(sun,moon,smoothstep(.58,.93,night)));
      vec3 tint=mix(vec3(1.,.92,.71),vec3(1.,.55,.26),dusk);
      tint=mix(tint,vec3(.52,.75,1.),night*night);
@@ -272,11 +276,40 @@ export function surface(uniforms) {
        (1.-cover)*(.98-.72*night*night);
      float roll=sin(coast*2.7-2.4*t+4.*a.r);
      float lacy=smoothstep(.45,.85,.38*b.a+.36*c.a+.35*a.a+.21*roll+.22*swell);
-     float spray=(1.-smoothstep(.1,3.2,coast))*(.26+.74*lacy);
+     float shoreBand=coast+.47*(a.r-.5);
+     float pulse=.48+.52*sin(t*1.57+p.y*.37+.7*b.r);
+     float lip=(1.-smoothstep(.11,.48,abs(shoreBand-.55-.78*pulse)))*lacy;
+     float spray=(1.-smoothstep(.1,3.2,coast))*(.20+.49*lacy)+.32*lip;
      spray+=brine*lacy*.27 + .32*smoothstep(.15,.275,swell)*smoothstep(.51,.76,foamField);
      surf=mix(surf,vec3(.89,.99,1.)*wash,clamp(spray,0.,.9));
      surf*=.73+.27*shadow;
      col=mix(col,surf,bay);
+   }
+   if(river>.001){
+     // River flows across the valley, unlike the directional coastal swell.
+     // Match the geometry's channel in route-landform.js.
+     float center=576.+8.*sin(.031*p.x)+5.*sin(.067*p.x+1.);
+     float width=30.+5.*cos(.041*p.x)+3.*sin(.078*p.x);
+     float signedBank=abs(p.y-center)-width;
+     float margin=-signedBank;
+     float shoal=1.-smoothstep(1.,13.,margin+3.5*(a.a-.5));
+     vec2 currentUV=vec2(p.x*.042-t*.044,(p.y-center)*.22);
+     currentUV+=vec2(.043,.19)*(a.rg-.5)+vec2(.02,.11)*sin(p.x*.12+p.y*.034);
+     vec4 stream=texture2D(ripple,currentUV);
+     float nearRiver=1.-smoothstep(29.,123.,d);
+     float channel=smoothstep(3.,27.,margin);
+     vec3 base=mix(vec3(.18,.269,.179),vec3(.033,.166,.153),channel);
+     base=mix(base,deep*.61,night*night)*(.7+.3*solar+.16*cover);
+     base*=.96+.18*(stream.a-.39)*nearRiver;
+     vec3 reflectedSky=mix(light*vec3(.77,.89,.87),reflection,reflectionWeight*.9);
+     float rippleFresnel=clamp(.12+.52*grazing+.10*(stream.r-.5)*nearRiver,0.,.8);
+     vec3 streamColor=mix(base,reflectedSky,rippleFresnel);
+     float seams=smoothstep(.64,.88,stream.a)*smoothstep(.29,.66,b.a)*nearRiver;
+     streamColor+=vec3(.12,.23,.18)*seams*(.19+.67*shoal)*(1.-night*.77);
+     float seam=smoothstep(.30,.76,stream.g)*exp(-1.28*abs(signedBank+1.1));
+     streamColor+=wash*vec3(.15,.22,.17)*seam*(.5+.5*solar);
+     streamColor+=vec3(.51,.46,.29)*pow(spec,106.)*solar*(.34+.43*stream.r);
+     col=mix(col,streamColor,river);
    }
    col+=drops*vec3(.13,.19,.22)+flash*.11;
    col=mix(col,mix(haze,mix(high,haze,.61),bay*.55),max(smoothstep(72.,268.,d)*.68,cover*smoothstep(9.,61.,d)));
