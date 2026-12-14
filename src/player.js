@@ -1,3 +1,4 @@
+import { ground } from './express.js'
 import * as T from 'three'
 import { puppet, contactShadow } from './puppet.js'
 import { jacket, sleeve, trousers } from './outfit.js'
@@ -134,7 +135,9 @@ export function firstPerson() {
     const floor =
       (riding
         ? 0.484
-        : heightAt(s.x, s.z) + (s.room?.kind === 'home' ? 0.11 : s.inside || s.room ? 0.045 : 0.014)) -
+        : s.region
+          ? ground(s, s.x, s.z) + 0.014
+          : heightAt(s.x, s.z) + (s.room?.kind === 'home' ? 0.11 : s.inside || s.room ? 0.045 : 0.014)) -
       camera.position.y
     const breath = motion * 0.003 * sin(s.t * 1.91)
     const swing = sin(s.stride),

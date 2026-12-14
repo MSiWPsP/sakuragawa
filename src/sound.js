@@ -144,6 +144,8 @@ export const audio = {
     const tune = {
       shop: [740, 988, 1110, 988, 740, 880],
       rail: [587, 784, 880, 1174],
+      reveal: [523, 659, 784, 988, 1175, 1568],
+      approach: [988, 784, 659, 523, 587, 784],
       arrive: [1174, 988, 784, 587],
       doors: [988, 740],
       soda: [1120, 1397, 1760],
@@ -212,9 +214,21 @@ export const audio = {
       nextStep = t + (s.speed > 4 ? 0.293 : 0.443)
     }
     if (s.rail.travel && dist < 9 && t > nextBell) {
-      tone(1014, 0.87, 0.053)
-      tone(2016, 0.51, 0.012)
-      nextBell = t + 1.05
+      if (s.express) {
+        const { line, d, velocity } = s.express
+        const tunnel = line === 3 && d > 241 && d < 369,
+          bridge = line === 3 ? d > 430 && d < 765 : d > 508 && d < 640
+        for (let j = 0; j < (tunnel ? 4 : 2); j++) {
+          const lag = j * 0.135
+          textureHit(bridge ? 640 : 350, 0.7, 0.094, j < 2 ? 0.071 : 0.025, j % 2 ? 0.32 : -0.32, lag)
+          tone(bridge ? 141 : 91, tunnel ? 0.51 : 0.167, j < 2 ? 0.077 : 0.032, lag, 55)
+        }
+        nextBell = t + Math.min(1.65, 10 / Math.max(2, velocity))
+      } else {
+        tone(1014, 0.87, 0.053)
+        tone(2016, 0.51, 0.012)
+        nextBell = t + 1.05
+      }
     }
     if (t >= nextNote) {
       const n = notes[phrase % 32]

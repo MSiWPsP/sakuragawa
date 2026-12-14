@@ -94,7 +94,7 @@ export function surface(uniforms) {
    void main(){
     pos=(modelMatrix*vec4(position,1.)).xyz;
     slope=vec2(0.);
-    float offshore=-41.-pos.z;
+    float offshore=pos.z< -1024.?max(.01,-40.5-pos.x):-41.-pos.z;
     if(offshore>0.){
       float amp=smoothstep(0.,2.4,offshore)*(1.-smoothstep(43.,90.,offshore))*(1.+.55*rainfall);
       vec3 w=vec3(dot(pos.xz,vec2(.28,1.31))-1.76*time,
@@ -130,7 +130,7 @@ export function surface(uniforms) {
    vec2 p=pos.xz;
    vec3 eye=normalize(cameraPosition-pos);
    float d=length(cameraPosition-pos);
-   float off=-41.-p.y;
+   float off=p.y< -1024.?max(.01,-40.5-p.x):p.y>300.?12.:-41.-p.y;
    float canal=(1.-smoothstep(0.,2.5,off))*(1.-smoothstep(4.05,4.65,abs(p.x+27.)));
    float bank=max(0.,4.-abs(p.x+27.));
    vec3 rock=texture2D(eddies,(p+vec2(31.,41.))/vec2(8.,102.)).rgb*canal;
@@ -179,7 +179,7 @@ export function surface(uniforms) {
    vec3 fallback=mix(light*vec3(.68,.78,.86),riverSky,canal);
    vec3 reflection=fallback;
    if(reflectionWeight>.001){
-     vec4 ref=reflectedVP*vec4(p.x,-1.1,p.y,1.);
+     vec4 ref=reflectedVP*vec4(p.x,pos.y,p.y,1.);
      vec2 uv=ref.xy/ref.w*.5+.5;
      vec3 screenNormal=mat3(viewMatrix)*vec3(tilt.x,0.,tilt.y);
      vec2 offset=vec2(screenNormal.x*.155,(dot(tilt,eye.xz)+.07*b.r-.035)*.34);

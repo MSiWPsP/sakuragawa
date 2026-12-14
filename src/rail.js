@@ -1,3 +1,4 @@
+import { glazing } from './windows.js'
 import * as T from 'three'
 import { resident } from './people.js'
 import {
@@ -62,8 +63,8 @@ const blueGlass = painted(
   0.176,
   0.74,
 )
-const names = ['海岸通り', '桜川町', '花見坂']
-const latin = ['KAIGAN-DORI', 'SAKURAGAWA', 'HANAMIZAKA']
+const names = ['海岸通り', '桜川町', '花見坂', '七里海岸', '稲穂原']
+const latin = ['KAIGAN-DORI', 'SAKURAGAWA', 'HANAMIZAKA', 'SHICHIRI', 'INAHOHARA']
 const route = painted(
   'route',
   512,
@@ -374,7 +375,7 @@ export function railway() {
   for (let i = 0; i < 3; i++) platform(stops[i], ['海 岸 通 り', '桜 川 町', '花 見 坂'][i])
   let last = -1
   effects.push((s) => {
-    const terminal = s.rail.dir === 1 ? 2 : 0
+    const terminal = s.express ? s.trip.to : s.region || (s.rail.dir === 1 ? 2 : 0)
     if (last === terminal) return
     last = terminal
     const c = route.map.image.getContext('2d')
@@ -418,7 +419,7 @@ function onboardScreen() {
   effects.push((s) => {
     if (s.mode !== 'ride') return
     const r = s.rail,
-      station = r.travel ? r.i + r.dir : r.i
+      station = s.express ? s.trip.to : r.travel ? r.i + r.dir : r.i
     const title = r.travel ? (r.timer < 3 ? 'まもなく' : 'つぎは') : '停車中'
     if (last === title + station) return
     last = title + station
@@ -507,22 +508,18 @@ export function cabin() {
       box(0, 3.003, 0, 2.693, 0.146, 9.968, cream)
       box(0, 2.885, 0, 0.381, 0.061, 8.652, '#fff9d7', lit)
       for (let k of [-1, 1]) {
-        box(0, 1.633, k * 4.918, 2.69, 2.629, 0.11, '#ecc898')
-        box(0, 1.73, k * 4.855, 1.09, 2.429, 0.079, wood)
-        box(0, 2.015, k * 4.8, 0.854, 1.096, 0.056, glass)
+        box(0, 0.836, k * 4.918, 2.69, 0.986, 0.11, '#ecc898')
+        box(0, 2.752, k * 4.918, 2.69, 0.472, 0.11, '#ecc898')
+        for (const edge of [-1, 1]) {
+          box(edge * 1.199, 1.906, k * 4.918, 0.28, 1.274, 0.136, wood)
+          box(edge * 1.044, 1.906, k * 4.918, 0.046, 1.274, 0.147, rim)
+        }
+        for (let y of [1.319, 2.503]) box(0, y, k * 4.918, 2.42, 0.071, 0.154, metal)
+        box(0, 1.183, k * 4.65, 2.34, 0.18, 0.473, metal)
+        for (let i = -4; i <= 4; i++)
+          box(i * 0.173, 1.286, k * 4.628, 0.086, 0.029, 0.083, i % 2 ? rim : paint)
         box(0, 2.719, k * 4.801, 1.562, 0.345, 0.104, metal)
         plane(0, 2.719, k * 4.746, 1.514, 0.297, info, 0xffffff, k > 0 ? pi : 0)
-        box(0.316 * k, 1.32, k * 4.794, 0.031, 0.26, 0.045, rim)
-        plane(
-          0.892 * k,
-          1.873,
-          k * 4.851,
-          0.546,
-          0.802,
-          label(k > 0 ? '桜川町' : '海岸通り', '#346c75', cream, 0.68, { vertical: true, size: 0.73 }),
-          0xffffff,
-          k > 0 ? pi : 0,
-        )
         if (k < 0) bench(k, 0, 9.66)
         else {
           bench(k, 0, 2.57)
@@ -553,7 +550,7 @@ export function cabin() {
         for (const z of [-3.62, 0, 3.62]) {
           const txt =
             z === 0
-              ? '海岸通り   ━   桜川町   ━   花見坂'
+              ? '七里海岸   ━   桜川町   ━   稲穂原'
               : z < 0
                 ? '春の桜川　さくら祭り'
                 : 'はるマート　桜おむすび'
@@ -571,17 +568,40 @@ export function cabin() {
             (-k * pi) / 2,
           )
         }
+        for (let j = 0; j < 4; j++)
+          rod(
+            [k * (0.836 + 0.072 * j), 2.51, -4.66],
+            [k * (0.836 + 0.072 * j), 2.51, 4.66],
+            0.014,
+            rim,
+            0.014,
+            detail,
+          )
+        for (let j = -4; j <= 4; j++)
+          rod([k * 0.814, 2.51, j], [k * 1.178, 2.51, j], 0.019, metal, 0.019, detail)
+        for (let j of [-2.82, 2.91]) {
+          box(k * 1.035, 2.651, j, 0.242, 0.254, 0.683, j < 0 ? '#764538' : '#3c606b')
+          for (let f of [-1, 1]) box(k * 1.035, 2.651, j + 0.228 * f, 0.26, 0.268, 0.04, trim)
+        }
         rod([k * 0.714, 2.654, -4.889], [k * 0.714, 2.654, 4.897], 0.035, rim)
         for (let i = -3; i <= 3; i++) {
           let z = i * 1.394 + 0.63
           if (k < 0 || Math.abs(Math.abs(z) - 1.946) > 0.673)
             box(k * 1.247, 1.884, z, 0.098, 1.137, 0.096, wood)
-          rod([k * 0.715, 2.656, z], [k * 0.715, 2.454, z], 0.014, wood)
-          ring(k * 0.715, 2.367, z, 0.082, 0.018, cream, detail, 0, pi / 2)
+          const strap = moving(() => {
+            rod([0, 0, 0], [0, -0.202, 0], 0.014, wood)
+            ring(0, -0.289, 0, 0.082, 0.018, cream, detail, 0, pi / 2)
+          })
+          strap.position.set(k * 0.715, 2.656, z)
+          effects.push((s) => {
+            strap.rotation.z =
+              !s.quietMotion && s.rail.travel ? 0.121 * Math.sin(s.t * 2.7 + z * 0.11) : 0
+          })
         }
       }
     })
   })
+  glazing(car)
   car.visible = false
   return car
 }

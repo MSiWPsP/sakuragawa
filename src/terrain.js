@@ -27,10 +27,10 @@ export function highlands(uniforms, seed) {
    attribute vec3 relief;
    varying vec3 land, n, features;
    void main(){
-     n=normal;
+     n=mat3(modelMatrix)*normal;
      land=position;
      features=relief;
-     gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
+     gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
    }`,
     fragmentShader: `
     uniform vec3 haze,high,sun,moon,wash;

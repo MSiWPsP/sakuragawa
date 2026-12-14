@@ -1,3 +1,4 @@
+import { landscapes } from './travelscape.js'
 import { multiplayer } from './multiplayer.js'
 import { mobileResolution, pixelRatio } from './display.js'
 import { firstPerson } from './player.js'
@@ -34,6 +35,8 @@ function start() {
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFSoftShadowMap
   renderer.shadowMap.autoUpdate = false
+  const town = new T.Group(),
+    first = scene.children.length
   street()
   store()
   flush()
@@ -45,16 +48,21 @@ function start() {
   const crowns = plantCrowns()
   scatter()
   flush()
+  town.add(...scene.children.slice(first))
+  scene.add(town)
   const tram = train(),
     interior = cabin()
   for (let car of [tram, interior]) car.traverse((mesh) => (mesh.castShadow = false))
+  const folk = scene.children.length
   const flakes = petals(),
     flock = gulls()
   const life = townLife()
+  town.add(...scene.children.slice(folk))
   const rain = rainfall(camera),
     player = firstPerson()
   const lighting = lightingPipeline(renderer, camera, crowns),
     lamplight = bakeLamplight(lampLocations, trees, railX, crowns, rain)
+  const landscape = landscapes(town)
   renderer.info.autoReset = false
   let frameNumber = 0
   const game = walk(screen, life),
@@ -117,7 +125,8 @@ function start() {
     s.frame = ++frameNumber
     updateShelter(s)
     atmosphere(s, camera, renderer)
-    life.draw(s)
+    landscape(s, renderer, camera)
+    if (town.visible) life.draw(s)
     syncFriends()
     s.catState = null
     for (let update of effects) update(s)
@@ -125,7 +134,7 @@ function start() {
     flakes(s, camera.position)
     flock(s)
     lamplight(s, renderer)
-    crowns.prepare(renderer, s)
+    if (town.visible) crowns.prepare(renderer, s)
     rain.update(renderer, s)
     reflect(renderer, camera, s)
     lighting.render(s)

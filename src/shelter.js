@@ -18,7 +18,16 @@ export function covered(x, z) {
   return ''
 }
 export function updateShelter(s) {
-  s.shelter = s.mode === 'ride' ? '电车' : s.inside ? '便利店' : s.room?.name || covered(s.x, s.z)
+  s.shelter =
+    s.mode === 'ride'
+      ? '电车'
+      : s.region
+        ? Math.abs(s.x - 9.6) < 2.1 && Math.abs(s.z - (s.region === 3 ? -1082 : 1078)) < 10
+          ? '站台'
+          : ''
+        : s.inside
+          ? '便利店'
+          : s.room?.name || covered(s.x, s.z)
   s.shade = s.parasol && !s.shelter && !s.photo
 }
 export function roofTexture() {

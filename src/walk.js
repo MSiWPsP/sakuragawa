@@ -1,3 +1,13 @@
+import {
+  expressService,
+  positionView,
+  regionalFits,
+  regionalPrompt,
+  ground,
+  stage,
+  views,
+  stationZ,
+} from './express.js'
 import { rooms, roomAt, visitActions, coffeeInHand, coffee, roomPrompt } from './visits.js'
 import { updateCats, catPositions } from './cats.js'
 import { updateShelter } from './shelter.js'
@@ -142,6 +152,8 @@ export function walk(screen, life) {
     toast: '',
     until: 0,
     inside: false,
+    region: 0,
+    express: null,
     petTime: -20,
     fortuneTime: -20,
     started: false,
@@ -170,6 +182,7 @@ export function walk(screen, life) {
     s.hidden = false
     s.panel = s.panel === id ? '' : id
   }
+  const express = expressService(s, stop, note, panel)
   const venue = visitActions(s, panel, note, stop)
   const shop = shopping(s, panel, note)
   function clearTrip() {
@@ -178,6 +191,9 @@ export function walk(screen, life) {
     s.waiting = -1
   }
   function warp(i) {
+    if (s.express) return
+    if (s.region) Object.assign(rail, { i: 1, z: -2, doors: 1, timer: 16, dir: 1, travel: false })
+    s.region = 0
     const to = sights[i] || rooms[i - sights.length]
     if (!to) return
     panel()
@@ -293,12 +309,23 @@ export function walk(screen, life) {
   }
   function secondary() {
     if (s.photo || s.panel) return
+    if (s.region && !s.express) return panel('railmap')
+    if (s.express) {
+      s.express.auto = false
+      if (s.express.view) {
+        s.express.view = 0
+        s.aisle = 0
+      }
+    }
     if (s.mode === 'ride') {
       s.seat = s.seat ? 0 : sin(s.yaw) >= 0 ? 1 : -1
       if (s.seat) {
         s.yaw = (s.seat * Math.PI) / 2
         s.pitch = 0.045
-        s.aisle = clamp(s.aisle, -0.87, 0.87)
+        s.aisle =
+          s.express && s.networkState
+            ? (((s.networkState.slot || 0) % 3) - 1) * 0.71
+            : clamp(s.aisle, -0.87, 0.87)
       }
       audio.cue('pick')
     } else if (platform(s) >= 0 && s.waiting < 0) {
@@ -311,6 +338,18 @@ export function walk(screen, life) {
   }
   function interact() {
     if (s.photo) return
+    if (s.express) {
+      positionView(s, (s.express.view + 1) % 4)
+      note(views[s.express.view], 1.3)
+      return
+    }
+    if (s.near?.id === 'return') return express.start(s.region)
+    if (s.near?.id === 'look') {
+      s.yaw = s.near.yaw
+      s.pitch = s.near.pitch
+      snapMode()
+      return
+    }
     if (s.mode === 'ride' && s.trip.scenic && rail.travel) {
       s.trip.to = rail.i + rail.dir
       note('将在 ' + destinations[s.trip.to] + ' 下车')
@@ -410,6 +449,7 @@ export function walk(screen, life) {
     }
   }
   function fits(x, z) {
+    if (s.region) return regionalFits(s, x, z)
     if (x < -43.24 || x > 43.28 || z < -39.876 || z > 47.345) return false
     if (x > -31.336 && x < -22.679 && !bridges.some((b) => Math.abs(z - b) < 1.637)) return false
     for (const a of obstacles)
@@ -475,9 +515,12 @@ export function walk(screen, life) {
     if (s.item?.kind === 'eat' && s.t - s.item.since > 1.54)
       handItem(s, s.item.id >= 9 && s.pocket.sips ? s.item.id : -1)
     tickClimate(s, dt)
-    runTrain(dt)
-    updateCats(s, dt)
-    life.tick(s, dt)
+    if (s.express) express.tick(dt)
+    else if (!s.region) runTrain(dt)
+    if (!s.region && !s.express) {
+      updateCats(s, dt)
+      life.tick(s, dt)
+    }
     let x = pressed('KeyD') - pressed('KeyA') + stick.x,
       z = pressed('KeyW') - pressed('KeyS') + pressed('ArrowUp') - pressed('ArrowDown') - stick.y
     if (
@@ -492,7 +535,14 @@ export function walk(screen, life) {
       s.petView = null
     s.yaw += (pressed('ArrowLeft') - pressed('ArrowRight')) * dt * 1.806
     s.pitch = clamp(s.pitch + (pressed('KeyR') - pressed('KeyC')) * dt * 1.234, -1.432, 1.432)
-    if (s.mode === 'ride' && !s.seat) {
+    if (
+      s.express &&
+      (x || z || pressed('ArrowLeft') || pressed('ArrowRight') || pressed('KeyR') || pressed('KeyC'))
+    ) {
+      s.express.auto = false
+      if (x || z) s.express.view = 0
+    }
+    if (s.mode === 'ride' && !s.seat && !s.express?.view) {
       const dz = clamp(-x * sin(s.yaw) - z * cos(s.yaw), -1, 1)
       const next = clamp(s.aisle + dz * dt * 1.72, -4.12, 4.12)
       s.speed = Math.abs(next - s.aisle) / dt
@@ -527,46 +577,50 @@ export function walk(screen, life) {
         s.moved = s.started = true
         s.bob += dt * s.speed * 2.812
       }
-      const inside = s.x < -4.17 && s.x > -13.81 && s.z < 6.84 && s.z > -0.09
-      if (inside && !s.inside) audio.cue('shop')
-      if (!inside && s.inside && clearCart(s)) note('未结账的商品已放回货架')
-      s.inside = inside
-      const room = roomAt(s.x, s.z)
-      if (room && room !== s.room) {
-        audio.cue('shop')
-        note(room.name + ' · ' + room.tip, 2.2)
-      }
-      s.room = room || null
-      if (s.waiting >= 0 && Math.hypot(s.x - 8.71, s.z - stops[s.waiting]) > 6) {
-        clearTrip()
-        note('已离开站台')
-      }
-      let best = 1,
-        near = null
-      for (let a of interactions) {
-        const dis = Math.hypot(s.x - a.x, s.z - a.z) / a.r
-        if (a.id.startsWith('rail') && s.x < 7.68) continue
-        if (dis < best) {
-          best = dis
-          near = a
+      if (s.region) {
+        s.near = regionalPrompt(s)
+      } else {
+        const inside = s.x < -4.17 && s.x > -13.81 && s.z < 6.84 && s.z > -0.09
+        if (inside && !s.inside) audio.cue('shop')
+        if (!inside && s.inside && clearCart(s)) note('未结账的商品已放回货架')
+        s.inside = inside
+        const room = roomAt(s.x, s.z)
+        if (room && room !== s.room) {
+          audio.cue('shop')
+          note(room.name + ' · ' + room.tip, 2.2)
         }
-      }
-      s.near = room ? roomPrompt(s) : shelf(s, life.prompt(s, near))
-      if (s.near?.id === 'checkout' && s.toast === s.tillHint) s.until = 0
-      let dist = Infinity
-      for (let [i, p] of sights.entries()) {
-        const d = Math.hypot(s.x - p.x, s.z - p.z)
-        if (d < dist) {
-          dist = d
-          s.zone = i
+        s.room = room || null
+        if (s.waiting >= 0 && Math.hypot(s.x - 8.71, s.z - stops[s.waiting]) > 6) {
+          clearTrip()
+          note('已离开站台')
         }
-        if (d < [4.62, 4.94, 3.76, 4.172, 4.94, 5][i]) visit(i)
+        let best = 1,
+          near = null
+        for (let a of interactions) {
+          const dis = Math.hypot(s.x - a.x, s.z - a.z) / a.r
+          if (a.id.startsWith('rail') && s.x < 7.68) continue
+          if (dis < best) {
+            best = dis
+            near = a
+          }
+        }
+        s.near = room ? roomPrompt(s) : shelf(s, life.prompt(s, near))
+        if (s.near?.id === 'checkout' && s.toast === s.tillHint) s.until = 0
+        let dist = Infinity
+        for (let [i, p] of sights.entries()) {
+          const d = Math.hypot(s.x - p.x, s.z - p.z)
+          if (d < dist) {
+            dist = d
+            s.zone = i
+          }
+          if (d < [4.62, 4.94, 3.76, 4.172, 4.94, 5][i]) visit(i)
+        }
+        if (inside) visit(1)
+        if (s.x > 30 && s.z > -13 && s.z < 9) visit(4)
+        if (s.z < -34) visit(5)
+        if (s.x < -22.21 && s.x > -31.68) visit(3)
+        if (near?.id.startsWith('rail')) visit(2)
       }
-      if (inside) visit(1)
-      if (s.x > 30 && s.z > -13 && s.z < 9) visit(4)
-      if (s.z < -34) visit(5)
-      if (s.x < -22.21 && s.x > -31.68) visit(3)
-      if (near?.id.startsWith('rail')) visit(2)
     }
     const head =
       s.mode === 'ride'
@@ -577,7 +631,7 @@ export function walk(screen, life) {
           ? s.room?.kind === 'home'
             ? 0.98
             : 1.236
-          : heightAt(s.x, s.z) + (s.room ? 1.64 : 1.59)
+          : (s.region ? ground(s, s.x, s.z) : heightAt(s.x, s.z)) + (s.room ? 1.64 : 1.59)
     let crouch = 0
     if (s.petView) {
       const c = s.petView,
@@ -606,11 +660,46 @@ export function walk(screen, life) {
       coffee(s, note)
       return
     }
+    if (id === 'excursion') {
+      warp(2)
+      s.near = { id: 'rail1', name: '乘坐樱川电车' }
+      s.destination = 0
+      panel('pass')
+      return
+    }
+    if (id === 'express3' || id === 'express4') return express.start(+id.at(-1))
+    if (id === 'guided' && s.express) {
+      panel()
+      s.express.auto = true
+      return
+    }
+    if (id === 'railmap') return panel('railmap')
+    if (id === 'fast-arrive' && s.express) {
+      panel()
+      return express.finish()
+    }
+    if (id === 'platform' && s.region && !s.express) {
+      panel()
+      s.x = 9.14
+      s.z = stationZ(s.region) + 2.2
+      s.yaw = 0.52
+      s.pitch = 0
+      s.near = regionalPrompt(s)
+      return
+    }
+    if (id === 'map' && (s.region || s.express)) return panel('railmap')
     if (id === 'secondary') return secondary()
     if (id === 'depart' || id.startsWith('dest-')) {
       const from = platform(s)
       const to = id === 'depart' ? s.destination : Number(id.slice(5))
-      if (s.panel === 'pass' && from >= 0 && destinations[to] && to !== from && s.waiting < 0) {
+      if (
+        s.panel === 'pass' &&
+        from >= 0 &&
+        to < 3 &&
+        destinations[to] &&
+        to !== from &&
+        s.waiting < 0
+      ) {
         if (id === 'depart') {
           panel()
           requestTrain(from, to)
@@ -684,6 +773,7 @@ export function walk(screen, life) {
       return
     }
     if (id === 'home') {
+      if (s.express) express.finish()
       warp(0)
       return
     }
@@ -708,7 +798,7 @@ export function walk(screen, life) {
     if (k === 'Space' || k.startsWith('Arrow')) e.preventDefault()
     if (e.repeat) return
     if (k === 'KeyM') {
-      panel('map')
+      command('map')
       return
     }
     if (k === 'KeyF') {
@@ -724,7 +814,7 @@ export function walk(screen, life) {
       return
     }
     if (k === 'KeyQ') {
-      if (['pass', 'shop', 'venue'].includes(s.panel)) panel()
+      if (['pass', 'shop', 'venue', 'railmap'].includes(s.panel)) panel()
       else secondary()
       return
     }
@@ -775,6 +865,7 @@ export function walk(screen, life) {
     py = 0
   function turn(dx, dy, sens) {
     if (dx || dy) s.petView = null
+    if (s.express && (dx || dy)) s.express.auto = false
     let k = sens * (s.photo ? s.fov / 62 : 1)
     s.yaw -= dx * k
     s.pitch = clamp(s.pitch - dy * k, -1.432, 1.432)
@@ -872,7 +963,9 @@ export function describe(s, renderer) {
     pitch: +s.pitch.toFixed(3),
     stamps: s.stamps,
     inside: s.inside,
-    area: s.room?.name || sights[s.zone].name,
+    region: s.region,
+    express: s.express ? { ...s.express, landmark: stage(s.express.line, s.express.d) } : null,
+    area: s.region ? destinations[s.region] : s.room?.name || sights[s.zone].name,
     room: s.room?.name,
     open: s.room?.open,
     lan: s.networkState,

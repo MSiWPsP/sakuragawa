@@ -89,7 +89,7 @@ void main(){
   p=cameraPosition.xz+mod(p-cameraPosition.xz+.5*span,span)-.5*span;
   bool river=(p.x>-31.&&p.x< -23.)||p.y< -41.;
   float floorY=river?-1.1:.0;
-  float h=shelter(p);
+  float h=abs(p.y)<50.?shelter(p):(abs(p.x-9.6)<2.22&&abs(abs(p.y+2.)-1080.)<10.6?3.77:0.);
   if(abs(p.x-5.73)<1.46&&abs(p.y-trainZ)<10.58) h=max(h,3.41);
   vec3 pos=vec3(p.x,y,p.y);
   float r=length(p-cameraPosition.xz);
@@ -216,7 +216,7 @@ export function rainfall(camera) {
       drips.visible = s.rain > 0.06
       drops.geometry.instanceCount = Math.floor(max * s.rain * (s.low ? 0.52 : 1))
       drips.geometry.instanceCount = border.length / 4
-      s.roadMirror = s.wet > 0.013 && s.pitch < 0.67 && reflectionsEnabled(s)
+      s.roadMirror = !s.express && !s.region && s.wet > 0.013 && s.pitch < 0.67 && reflectionsEnabled(s)
       u.mirrorWeight.value = s.roadMirror ? 1 : 0
       if (s.roadMirror) {
         // Keep the extra mirror within the phone's adaptive pixel budget.

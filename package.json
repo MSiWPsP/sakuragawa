@@ -8,6 +8,7 @@
     "dev": "node build.mjs --serve",
     "lan": "node lan.mjs",
     "test:visits": "node build.mjs && node qa/visits.mjs && node qa/lan.mjs",
+    "test:express": "node build.mjs && node qa/express.mjs && node qa/lan.mjs",
     "test": "node build.mjs && node qa/display.mjs && node qa/check.mjs && node qa/controls.mjs"
   },
   "dependencies": {

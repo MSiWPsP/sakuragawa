@@ -62,6 +62,14 @@ export async function host({ address = '127.0.0.1', port = 0 } = {}) {
         players.delete(id)
         return reply(204)
       }
+      const region = msg.region ?? 0,
+        service = msg.service ?? 0
+      if (
+        ![0, 3, 4].includes(region) ||
+        ![0, 3, 4, -3, -4].includes(service) ||
+        (service && (mode !== 'ride' || (service > 0 ? region !== 0 : region !== -service)))
+      )
+        return reply(400)
       if (
         ![x, z, yaw, speed].every(Number.isFinite) ||
         Math.abs(x) > 45 ||
@@ -85,11 +93,41 @@ export async function host({ address = '127.0.0.1', port = 0 } = {}) {
       }
       if (wave === true && self.waveUntil <= now) self.waveUntil = now + 2300
       self.time = now
-      Object.assign(self.visit, { x, z, yaw, speed, mode, shade: shade === true })
+      // The first rider sets the clock. A friend boarding the same service
+      // joins that train even when the first rider has already left the town.
+      if (service && service !== self.visit.service) {
+        const other = [...players.values()].find(
+          (p) =>
+            p !== self &&
+            p.visit.service === service &&
+            now - p.visit.run < (Math.abs(service) === 3 ? 114000 : 122000),
+        )
+        self.visit.run = other?.visit.run ?? now
+      }
+      if (!service) self.visit.run = 0
+      Object.assign(self.visit, {
+        x,
+        z,
+        yaw,
+        speed,
+        mode,
+        region,
+        service,
+        seated: msg.seated === true,
+        shade: shade === true,
+      })
       const peers = []
       for (const p of players.values())
         if (p !== self) peers.push({ ...p.visit, wave: p.waveUntil > now })
-      reply(200, JSON.stringify({ slot: self.visit.slot, peers }))
+      reply(
+        200,
+        JSON.stringify({
+          slot: self.visit.slot,
+          peers,
+          run: self.visit.run,
+          elapsed: service ? (now - self.visit.run) / 1000 : 0,
+        }),
+      )
     })
   })
   await new Promise((resolve, reject) => server.once('error', reject).listen(port, address, resolve))

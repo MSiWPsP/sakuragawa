@@ -191,6 +191,146 @@ header,
     transform: scale(1.04);
   }
 }
+#railStart:not([hidden]) {
+  position: absolute;
+  top: 100px;
+  left: var(--edge);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border: 1px solid #fff9;
+  border-radius: 22px;
+  background: #164558da;
+  padding: 8px 14px;
+  font-weight: 600;
+  font-size: 14px;
+  backdrop-filter: blur(8px);
+  color: #fff5df;
+}
+#railStart svg {
+  width: 20px;
+  height: 20px;
+}
+@media (max-width: 760px) {
+  #railStart:not([hidden]) {
+    top: 68px;
+    font-size: 12px;
+  }
+}
+#excursion {
+  margin-top: 10px;
+  width: 100%;
+  border-radius: 10px;
+  padding: 11px;
+  background: #24596a;
+  color: #fff8df;
+  font-size: 14px;
+  letter-spacing: 0.07em;
+}
+#map .mapbody {
+  margin-top: 11px;
+}
+.lineChoice {
+  display: flex;
+  align-items: center;
+  color: var(--rail);
+  width: 100%;
+  text-align: left;
+  gap: 14px;
+  background: #f3efe4;
+  border-radius: 13px;
+  overflow: hidden;
+  margin: 8px 0;
+}
+.lineChoice svg {
+  width: 24%;
+  height: auto;
+  align-self: stretch;
+  flex-shrink: 0;
+}
+.lineChoice b {
+  font: 700 19px var(--serif);
+  display: block;
+}
+#outing .lineChoice small {
+  color: inherit;
+  line-height: 1.4;
+  letter-spacing: 0.12em;
+  font-size: 10px;
+}
+.lineChoice span {
+  font-size: 12px;
+  color: #52665e;
+}
+.lineChoice i {
+  font-size: 22px;
+  margin: 0 12px 0 auto;
+}
+.trackList {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+  font-size: 14px;
+  margin: 20px 0;
+}
+.trackList span {
+  border-left: 3px solid #d6cfc1;
+  padding: 5px 10px;
+  color: #6a7676;
+}
+.trackList .here {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+.regionMap {
+  display: block;
+  width: min(100%, 43vh);
+  border-radius: 15px;
+  margin: 12px auto;
+}
+.punches {
+  flex-wrap: wrap;
+}
+body[data-express] #locator .mini {
+  display: none;
+}
+body[data-express] #trip:not([hidden]) {
+  top: auto;
+  bottom: var(--edge);
+  transform: none;
+  left: auto;
+  right: var(--edge);
+}
+body[data-express] #sideActions {
+  bottom: 6%;
+}
+@media (max-width: 850px) {
+  body[data-express] #trip:not([hidden]) {
+    top: 118px;
+    bottom: auto;
+    right: var(--edge);
+  }
+  body[data-express] #locator .mini {
+    display: none;
+  }
+  body[data-express] #locator .where {
+    display: block;
+  }
+  body[data-express] #locator #place {
+    display: none;
+  }
+  body[data-express] #sideActions {
+    bottom: 19%;
+  }
+  .lineChoice {
+    gap: 8px;
+  }
+  .lineChoice span {
+    font-size: 11px;
+  }
+}
+
 .tools #clock {
   gap: 10px;
   width: auto;

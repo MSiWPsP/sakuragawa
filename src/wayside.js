@@ -1,0 +1,637 @@
+import * as T from 'three'
+import {
+  triangle,
+  box,
+  tube,
+  plane,
+  stamp,
+  rod,
+  at,
+  detail,
+  solids,
+  lit,
+  glowMat,
+  pi,
+  cos,
+  sin,
+  label,
+  moving,
+  clamp,
+  smallDevice,
+  wire,
+} from './kit.js'
+import { X, Y, Z, heading, lines, onBridge } from './express.js'
+
+const red = '#c84932',
+  cream = '#fff1d2',
+  steel = '#455563',
+  wood = '#603d36',
+  white = '#f9f6dc'
+const stone = new T.DodecahedronGeometry(1, 0)
+const leaves = new T.IcosahedronGeometry(1, 0)
+const round = new T.SphereGeometry(1, 10, 7)
+const glow = glowMat(0.65, 1.8)
+const terrain = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
+const grain = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
+const time = { value: 0 }
+grain.onBeforeCompile = (shader) => {
+  shader.uniforms.travelTime = time
+  shader.vertexShader =
+    'uniform float travelTime;\n' +
+    shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      `
+ #include <begin_vertex>
+ float phase=instanceMatrix[3].x*.68+instanceMatrix[3].z*.27+travelTime*2.;
+ transformed.x+=position.y*(.13*sin(phase)+.06*sin(phase*2.3));
+ `,
+    )
+}
+export const animateGrass = (t) => (time.value = t)
+function seed(n) {
+  return () => (n = (Math.imul(1664525, n) + 1013904223) >>> 0) / 4294967296
+}
+function tuft(x, y, z, r, c) {
+  stamp(leaves, x, y, z, r, r * 0.77, r, c, detail, 0, x, 0.1 * sin(z))
+}
+function tree(x, y, z, h, pink = false) {
+  rod([x, y, z], [x + 0.24, y + h * 0.75, z], h * 0.044, '#5f4037', h * 0.018, detail, 6)
+  for (let j = 0; j < 8; j++) {
+    const a = j * 2.4 + x,
+      r = h * (0.25 - 0.027 * j),
+      u = x + r * cos(a),
+      v = z + r * sin(a),
+      b = y + h * (0.5 + j * 0.058)
+    if (j < 4) rod([x, y + 0.31 * h, z], [u, b, v], 0.089, wood, 0.04, detail, 5)
+    tuft(
+      u,
+      b,
+      v,
+      h * (0.197 + 0.046 * cos(a)),
+      (pink
+        ? ['#c56887', '#ee91af', '#ffbfca', '#ffd9dd']
+        : ['#255955', '#4c803f', '#75a442', '#a3bf51'])[Math.floor(j / 2)],
+    )
+  }
+}
+function cottage(x, z, yaw, random, h = 4.8) {
+  const roof = ['#385065', '#655267', '#385a60', '#a34f3d'][Math.floor(random() * 4)]
+  const wall = ['#f7dab0', '#d8e4e2', '#d5b688'][Math.floor(random() * 3)]
+  at(x, 0, z, yaw, () => {
+    box(0, h / 2, 0, 6.2, h, 6.9, wall, solids, 0, 0, 0, 0.31)
+    for (const k of [-1, 1]) {
+      box(0, h + 0.45, k * 1.88, 7.3, 0.25, 4.1, roof, solids, 0.31 * k)
+      for (let j = -9; j <= 9; j++)
+        box(j * 0.38, h + 0.578, k * 1.88, 0.047, 0.063, 4.1, '#59616a', detail, 0.31 * k)
+      box(3.06 * k, h * 0.5, 3.44, 0.16, h, 0.16, wood)
+      for (let i = 0; i < (h > 4 ? 2 : 1); i++) {
+        box(k * 1.87, 1.38 + i * 2.19, 3.47, 1.64, 1.38, 0.12, wood)
+        box(
+          k * 1.87,
+          1.38 + i * 2.19,
+          3.55,
+          1.5,
+          1.26,
+          0.04,
+          random() > 0.51 ? '#ffe6a0' : '#557287',
+          random() > 0.65 ? lit : detail,
+        )
+        box(k * 1.87, 1.38 + i * 2.19, 3.58, 0.05, 1.3, 0.06, wood)
+      }
+    }
+    box(0, h + 1.12, 0, 7.46, 0.22, 0.24, roof)
+    box(0, 1.08, 3.5, 1.54, 2.16, 0.18, wood)
+    for (let i = -3; i <= 3; i++) box(i * 0.18, 1.39, 3.61, 0.132, 1.13, 0.02, '#d2c4a3')
+    box(0, 2.34, 3.84, 6.77, 0.145, 1.23, roof, detail, 0.17)
+    box(0, 0.24, 4.38, 6.7, 0.48, 0.18, '#887d70')
+    if (h > 4) {
+      box(0, 2.61, 3.89, 5.7, 0.14, 1.08, '#5b5252')
+      box(0, 3.49, 4.37, 5.67, 0.068, 0.056, steel)
+      for (let i = -8; i <= 8; i++) box(i * 0.34, 3.027, 4.37, 0.032, 0.925, 0.03, steel, detail)
+      for (let i = -2; i <= 2; i++)
+        box(
+          i * 0.78,
+          3.16,
+          4.42,
+          0.58,
+          0.81,
+          0.07,
+          [cream, '#6396ba', '#ffac91'][(i + 3) % 3],
+          detail,
+          0,
+          0,
+          sin(i) * 0.06,
+        )
+    }
+  })
+}
+function beacon(x, z, h) {
+  for (let i = 0; i < 4; i++)
+    tube(x, (h * (i + 0.5)) / 4, z, 2.04 - i * 0.21, h / 4, i % 2 ? white : red, 1.83 - i * 0.21, 18)
+  tube(x, h, z, 2.09, 0.35, steel, 2.09, 18)
+  tube(x, h + 1.12, z, 1.29, 2.01, '#ffcd74', 1.29, 16, glow)
+  for (let j = 0; j < 12; j++) {
+    let a = (j * pi) / 6
+    box(x + 1.31 * cos(a), h + 1.12, z + 1.31 * sin(a), 0.089, 2.04, 0.089, steel)
+    box(x + 1.91 * cos(a), h + 0.48, z + 1.91 * sin(a), 0.065, 0.87, 0.065, white)
+  }
+  tube(x, h + 2.72, z, 1.86, 1.28, red, 0.166, 16)
+  tube(x, h + 3.86, z, 0.061, 1.42, steel)
+  box(x, 1.17, z + 2, 1.02, 2.34, 0.12, steel)
+}
+function gate(x, z, yaw) {
+  at(x, 0, z, yaw, () => {
+    for (const k of [-1, 1]) {
+      tube(2.36 * k, 2.94, 0, 0.23, 5.88, red, 0.198, 10)
+      tube(2.36 * k, 0.39, 0, 0.254, 0.78, steel)
+    }
+    box(0, 4.52, 0, 6.23, 0.24, 0.27, red)
+    box(0, 5.59, 0, 7.36, 0.42, 0.53, red)
+    box(0, 5.935, 0, 7.82, 0.27, 0.67, steel)
+    box(0, 5.04, 0, 0.52, 1.12, 0.34, '#ae752f')
+  })
+}
+function station(line) {
+  const i = lines[line]
+  box(9.55, 0.058, 0, 3.93, 0.14, 22, '#d5c6b0')
+  box(7.96, 0.141, 0, 0.31, 0.033, 22, '#ffb533')
+  box(9.67, 3.71, 0, 4.7, 0.185, 21.4, steel, solids, 0, 0, -0.08)
+  for (let n = -2; n <= 2; n++) {
+    box(10.91, 1.89, n * 5, 0.17, 3.72, 0.175, '#37796e')
+    box(9.62, 3.47, n * 5, 4, 0.14, 0.18, white)
+    rod([10.91, 2.06, n * 5], [9.17, 3.47, n * 5], 0.077, steel)
+    box(9.12, 3.32, n * 5, 1.68, 0.072, 0.23, cream, lit)
+  }
+  for (let k of [-1, 1]) {
+    box(9.37, 2.56, k * 4, 0.12, 1.145, 4.28, i.tint)
+    for (let q of [-1, 1])
+      plane(
+        9.37 + q * 0.068,
+        2.65,
+        k * 4,
+        4.18,
+        0.762,
+        label(i.jp, white, steel, 5.48, { size: 0.79 }),
+        0xffffff,
+        (q * pi) / 2,
+      )
+    for (let n = -4; n <= 4; n++) {
+      box(5.73 + n * 0.49, 0.13, 16 * k, 0.471, 0.072, 4.56, '#948678')
+    }
+    for (let side of [-1, 1]) {
+      const x = 5.73 + side * 3.37,
+        z = 16 * k + 2.85 * side
+      for (let j = 0; j < 9; j++)
+        box(x, 0.2 + j * 0.4, z, 0.162, 0.403, 0.162, j % 2 ? '#ffb42d' : steel)
+      for (let m of [-1, 1]) {
+        box(x, 3.48, z, 0.12, 0.167, 1.86, '#f5b12a', detail, 0.78 * m)
+        tube(x, 2.66, z + m * 0.28, 0.232, 0.19, steel, 0.232, 11, detail, 0, 0, pi / 2)
+        tube(
+          x + 0.102 * side,
+          2.66,
+          z + m * 0.28,
+          0.163,
+          0.034,
+          m === 1 ? red : '#6d2734',
+          0.163,
+          11,
+          lit,
+          0,
+          0,
+          pi / 2,
+        )
+      }
+    }
+  }
+  if (line === 3) {
+    beacon(-27, -20, 12)
+    for (let k of [-31, -21, -8, 5, 25, 35]) cottage(21, k, -pi / 2, seed(k), k % 2 ? 4.92 : 3.18)
+    box(-9, 0.011, 0, 4, 0.029, 99, '#dab78b')
+    for (let j = -9; j <= 9; j++) {
+      const z = j * 5
+      if (Math.abs(Math.abs(z) - 15) < 4) continue
+      box(-11, 0.56, z, 0.11, 1.11, 0.112, white)
+      box(-11, 0.83, z, 0.086, 0.117, 5.03, white)
+      if (j % 3 === 0) tree(-15, 0, z, 4.25)
+    }
+    for (let j = 0; j < 5; j++) {
+      const z = 2 + j * 6
+      tube(-30, 1, z, 0.042, 2.87, white)
+      tube(-30, 2.18, z, 1.74, 0.54, j % 2 ? '#e76957' : '#3ba3ae', 0.08, 10)
+      box(-30, -0.449, z + 1.12, 2.12, 0.07, 0.89, cream)
+    }
+  } else {
+    cottage(21, -23, -pi / 2, seed(3))
+    gate(-25, 24, pi / 2)
+    for (let j = -3; j <= 3; j++) tree(-33, 0, j * 11, 6.5 + cos(j), j > 0)
+    for (let k of [-1, 1]) box(-3, 0.011, 16 * k, 70, 0.024, 4.2, '#d2b982')
+    box(-17, 0.016, 0, 3.4, 0.027, 92, '#d2b982')
+  }
+}
+function track(line, a, b) {
+  const sea = line === 3
+  for (let d = a; d < b; d += 1.5) {
+    const t = d + 0.75,
+      x = X(line, t),
+      z = Z(line, t),
+      y = Y(line, t),
+      yaw = heading(line, t)
+    const span = 1.5 / cos(yaw) + 0.047,
+      bridge = onBridge(line, t),
+      under = sea && t > 239 && t < 371
+    const pitch = -Math.atan((Y(line, t + 0.75) - Y(line, t - 0.75)) / span) * lines[line].sign
+    at(x, y, z, yaw, () => {
+      box(0, -0.38, 0, 4.33, 0.729, span + 0.22, bridge ? '#638394' : '#7e7672', detail, pitch)
+      for (let j of [-0.37, 0.37]) box(0, 0.019, j, 2.44, 0.081, 0.244, wood, detail, pitch)
+      for (let k of [-1, 1]) {
+        box(k * 0.79, 0.085, 0, 0.111, 0.121, span, '#a6a4a0', detail, pitch)
+        if (bridge) {
+          box(k * 1.97, 0.74, 0, 0.085, 1.49, 0.092, cream, detail)
+          for (let h of [0.31, 1.36])
+            box(k * 1.97, h, 0, 0.085, 0.086, span + 0.031, cream, detail, pitch)
+          if (!sea) {
+            const j = Math.floor(t / 6) % 2
+            box(k * 2.73, 6.11, 0, 0.452, 0.478, span + 0.24, red)
+            box(k * 2.73, -0.11, 0, 0.45, 0.671, span + 0.24, red)
+            box(
+              k * 2.73,
+              (j ? 1 - (t % 6) / 6 : (t % 6) / 6) * 6,
+              0,
+              0.227,
+              0.26,
+              span * 1.58,
+              red,
+              solids,
+              (-lines[line].sign * (j ? -1 : 1) * pi) / 4,
+            )
+          }
+        } else if (!under) {
+          box(k * 1.97, -2.32, 0, 0.25, 4.62, span + 0.16, '#70695e', detail, pitch)
+        }
+      }
+      if (under) {
+        for (let j = -5; j <= 5; j++) {
+          const alpha = j * 0.301
+          box(
+            3.47 * sin(alpha),
+            2.15 + 3.47 * cos(alpha),
+            0,
+            1.23,
+            0.35,
+            span + 0.38,
+            j % 2 ? '#48445a' : '#343346',
+            detail,
+            pitch,
+            0,
+            -alpha,
+          )
+        }
+        for (let k of [-1, 1]) {
+          box(k * 3.43, 1.08, 0, 0.44, 2.95, span + 0.3, '#413d4a', detail)
+          box(k * 3.18, 0.72, 0, 0.093, 0.096, span + 0.28, '#c57536', detail)
+          box(k * 3.104, 1.243, 0, 0.122, 0.101, span + 0.36, '#bb7949', detail)
+          box(k * 3.172, 2.086, 0, 0.066, 0.058, span + 0.33, '#696070', detail)
+          if (Math.floor(t / 1.5) % 3 === 0) {
+            box(k * 3.035, 2.434, 0, 0.154, 0.189, 1.92, '#ffd686', glow)
+            box(k * 3.045, 1.53, 0.99, 0.085, 2.8, 0.115, '#777387', detail)
+            box(k * 3.025, 1.765, 0.74, 0.142, 0.142, 0.258, '#a2eceb', glow)
+          }
+        }
+      }
+      if (bridge && Math.floor(t / 1.5) % 10 === 0) box(0, -9, 0, 3.47, 17.52, 1.448, '#bcb7ab')
+      if (sea && t > 450 && t < 750 && Math.floor(t / 1.5) % 54 === 0) {
+        for (const k of [-1, 1]) {
+          box(k * 3.67, 3.1, 0, 0.784, 34.78, 1.51, white)
+          for (let f of [-1, 1])
+            for (let j = 1; j <= 5; j++)
+              rod([k * 3.67, 20 - j * 0.7, 0], [k * 2.51, 0, j * 6 * f], 0.065, cream, 0.066, detail, 5)
+        }
+        box(0, 18, 0, 8, 0.92, 1.1, cream)
+      }
+    })
+  }
+  for (let d = a; d < b; d += 15) {
+    const x = X(line, d),
+      y = Y(line, d),
+      z = Z(line, d)
+    if (sea && d > 240 && d < 370) continue
+    if (d < 1051 || d > 1109) {
+      box(x + 2.22, y + 3, z, 0.132, 6.3, 0.139, steel)
+      box(x + 0.88, y + 5.91, z, 3.59, 0.128, 0.132, steel)
+      rod([x + 2.22, y + 4.6, z], [x + 0.81, y + 5.91, z], 0.049, steel)
+    }
+    rod(
+      [x, y + 5.39, z],
+      [X(line, d + 15), Y(line, d + 15) + 5.39, Z(line, d + 15)],
+      0.026,
+      steel,
+      0.026,
+      detail,
+      4,
+    )
+  }
+}
+
+function earth(line, a, b) {
+  const sea = line === 3
+  const vertices = [],
+    colors = [],
+    faces = []
+  const c = new T.Color()
+  const bank = (x, t) => {
+    const r = Math.abs(x)
+    const hills =
+      clamp((r - 40) / 65, 0, 1) *
+      (17 +
+        8 * sin(t * 0.033 + x * 0.023) +
+        7 * cos(x * 0.11 - t * 0.015) +
+        1.46 * sin(x * 0.67 + t * 0.33))
+    if (t > 1024) {
+      if (sea && x < -26.73) return [(x + 26.73) * 0.056, '#f4d499']
+      if (r < 42) return [0, sea && x < -19 ? '#ebce9e' : sea ? '#95af63' : '#9bba4e']
+    }
+    if (sea) {
+      if (t >= 370 && t < 760) return [-3, '#456d6a']
+      if (t >= 760 && x < -5) return [-2, '#bcaf84']
+      const rise = clamp(Math.min((t - 184) / 62, (411 - t) / 52), 0, 1)
+      if (r < 3.1 && t > 238 && t < 372) return [-0.6, '#39463d']
+      if (r > 2.7 && t > 238 && t < 372)
+        return [Y(line, t) + rise * (11 + 6 * sin(x * 0.36 + t * 0.1)), '#447456']
+      if (x < -25 && t < 188) return [-3, '#6a7965']
+      if (t >= 760 && x > 3 && t < 964)
+        return [
+          (Y(line, t) + clamp((r - 4) * 0.73, 0, 16) + 2 * sin(t * 0.232)) * clamp((t - 760) / 50, 0, 1),
+          '#52804e',
+        ]
+    } else if (t >= 508 && t <= 640) return [-2, '#4e8664']
+    const y = r > 31 ? hills : Math.max(0, Y(line, t) - 0.18) * clamp((6 - r) * 0.33, 0, 1)
+    return [
+      y,
+      r < 4 ? '#ada783' : r > 45 ? (y > 16 ? '#44745e' : '#669454') : sea ? '#94ae64' : '#9bbc4c',
+    ]
+  }
+  const xs = [
+    -164, -123, -103, -86, -70, -58, -49, -42, -36, -32, -27, -24, -19, -12, -7, -5, -3, -2, 0, 2, 3, 5,
+    7, 12, 19, 24, 27, 32, 36, 42, 49, 58, 70, 86, 103, 123, 164,
+  ]
+  for (let j = 0; j <= 15; j++) {
+    const t = a + ((b - a) * j) / 15
+    for (let i = 0; i < xs.length; i++) {
+      const x = xs[i],
+        n = vertices.length / 3
+      const [y, color] = bank(x, t)
+      vertices.push(X(line, t) + x, y, Z(line, t))
+      c.set(color).multiplyScalar(
+        0.92 + 0.07 * sin(x * 11 + t * 0.23) + 0.045 * cos(x * 0.53 + t * 0.58),
+      )
+      colors.push(c.r, c.g, c.b)
+      if (i && j) faces.push(n - xs.length - 1, n - 1, n, n, n - xs.length, n - xs.length - 1)
+    }
+  }
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
+  g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  g.setIndex(faces)
+  g.computeVertexNormals()
+  const mesh = new T.Mesh(g, terrain)
+  mesh.receiveShadow = true
+  return mesh
+}
+// Each plant shares a single indexed model. Only stems and heads bend with the wind.
+function patchGeometry(flower) {
+  const positions = [],
+    colors = [],
+    indices = []
+  const card = (p, q, r, s, col) => {
+    const i = positions.length / 3
+    positions.push(...p, ...q, ...r, ...s)
+    const c = new T.Color(col)
+    for (let k = 0; k < 4; k++) colors.push(c.r, c.g, c.b)
+    indices.push(i, i + 1, i + 2, i + 2, i + 3, i)
+  }
+  for (let i = 0; i < 5; i++) {
+    const x = cos(2.4 * i),
+      z = sin(2.4 * i)
+    card(
+      [-0.033, 0, 0],
+      [0.036, 0, 0],
+      [x * 0.17, 0.48, z * 0.18],
+      [x * 0.35, 0.57 + i * 0.05, z * 0.32],
+      i % 2 ? '#9ec638' : '#62982e',
+    )
+  }
+  if (flower) {
+    card([-0.021, 0, 0], [0.021, 0, 0], [0.018, 1.08, 0], [-0.018, 1.08, 0], '#507e36')
+    for (let i = 0; i < 10; i++) {
+      const a = i * pi * 0.2
+      card(
+        [0, 1, 0],
+        [0.173 * cos(a - 0.37), 1 + 0.173 * sin(a - 0.37), 0],
+        [0.232 * cos(a), 1 + 0.232 * sin(a), 0.017],
+        [0.17 * cos(a + 0.37), 1 + 0.17 * sin(a + 0.37), 0],
+        i % 2 ? '#ffcb19' : '#ffad0f',
+      )
+      for (let k of [-1, 1])
+        card(
+          [0, 1, 0.02 * k],
+          [0.089 * cos(a), 1 + 0.089 * sin(a), 0.02 * k],
+          [0.089 * cos(a + 0.633), 1 + 0.089 * sin(a + 0.633), 0.02 * k],
+          [0, 1, 0.02 * k],
+          '#672e16',
+        )
+    }
+  }
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
+  g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  g.setIndex(indices)
+  g.computeVertexNormals()
+  return g
+}
+const plants = [patchGeometry(false), patchGeometry(true)]
+function fields(group, a, random) {
+  const flowers = (a >= 315 && a < 495) || (a >= 1035 && a < 1125)
+  const n = smallDevice ? 620 : 1520
+  const grass = new T.InstancedMesh(plants[+flowers], grain, n)
+  const dummy = new T.Object3D()
+  let count = 0
+  for (let i = 0; i < n; i++) {
+    const t = a + 45 * random(),
+      k = i % 2 ? 1 : -1
+    let u = k * (4.6 + 16 * random())
+    if (t > 178 && t < 320 && k < 0 && Math.abs(u + 10.6) < 1.4) continue
+    if (t >= 1025) {
+      if (k === 1 || Math.abs(Math.abs(t - 1080) - 16) < 2.5) continue
+      u = -26 - 10 * random()
+    }
+    dummy.position.set(X(4, t) + u, 0, Z(4, t))
+    dummy.rotation.y = -k * 1.54 + random() * 0.97 - 0.47
+    dummy.scale.setScalar((0.71 + random() * 0.62) * (flowers ? 1.43 : 1.07))
+    dummy.updateMatrix()
+    grass.setMatrixAt(count, dummy.matrix)
+    grass.setColorAt(count++, new T.Color().setScalar(0.8 + random() * 0.5))
+  }
+  grass.count = count
+  grass.receiveShadow = true
+  group.add(grass)
+}
+function windmill(x, y, z, h, rotors) {
+  const blades = moving(() => {
+    for (let j = 0; j < 3; j++) {
+      const a = (j * 2 * pi) / 3
+      const tip = [0, h * 0.594 * cos(a), h * 0.594 * sin(a)]
+      rod([0, 0, 0], tip, h * 0.034, white, h * 0.007, detail, 6)
+      rod([0, tip[1] * 0.87, tip[2] * 0.87], tip, h * 0.012, red, h * 0.007, detail, 6)
+    }
+    tube(0, 0, 0, 0.84, 1.43, white, 0.46, 12, detail, 0, 0, pi / 2)
+  })
+  blades.position.set(x - Math.sign(x - 6) * 1.16, y + h, z)
+  rotors.push(blades)
+  tube(x, y + h * 0.5, z, h * 0.049, h, cream, h * 0.021, 10)
+  box(x, y + h, z, 2.48, 1.31, 1.29, white)
+}
+function sail(x, z, scale) {
+  at(x, -1, z, 0.24, () => {
+    box(0, 0.31, 0, 1.74 * scale, 0.68, 5.13 * scale, white)
+    box(0, 0.27, 0, 1.81 * scale, 0.26, 5.18 * scale, red)
+    tube(0, 4 * scale, 0, 0.07, 8 * scale, wood)
+    for (let k of [-1, 1]) {
+      const a = [0, 1 * scale, 0.09 * k],
+        b = [0, 1.2 * scale, 2.43 * scale * k],
+        c = [0, (k > 0 ? 6.5 : 7.84) * scale, 0]
+      triangle(a, b, c, k < 0 ? '#ffffda' : '#f59469', terrain)
+    }
+  })
+}
+function school(x, z) {
+  at(x, 0, z, pi / 2, () => {
+    box(0, 5.15, 0, 36, 10.3, 8.5, '#f0dbb7')
+    for (let floor = 0; floor < 3; floor++) {
+      const y = 2.22 + floor * 3.23
+      box(0, y + 1.45, 4.33, 36.4, 0.31, 1.25, '#e1ad8b')
+      for (let i = -8; i <= 8; i++) {
+        box(i * 2, y, 4.29, 1.84, 2.11, 0.21, cream)
+        box(i * 2, y, 4.42, 1.64, 1.92, 0.12, i % 3 ? '#6995af' : '#a7ccda', i % 3 ? detail : lit)
+        box(i * 2, y, 4.51, 0.055, 2, 0.032, white, detail)
+      }
+    }
+    box(0, 7, 4.62, 4.77, 14, 3.6, '#cc7253')
+    tube(0, 11.98, 6.47, 1.55, 0.19, steel, 1.55, 24, detail, pi / 2)
+    tube(0, 11.98, 6.59, 1.36, 0.04, cream, 1.36, 24, lit, pi / 2)
+    for (let j = 0; j < 12; j++)
+      box(1.14 * sin((j * pi) / 6), 11.98 + 1.14 * cos((j * pi) / 6), 6.64, 0.07, 0.17, 0.05, steel)
+    rod([0, 11.98, 6.67], [0.5, 12.4, 6.67], 0.083, steel)
+    rod([0, 11.98, 6.67], [0, 10.98, 6.67], 0.055, steel)
+    box(0, 14.21, 4.62, 5.16, 0.51, 3.87, steel)
+    for (let i = -4; i <= 4; i++) tree(i * 4.5, 0, 10, 5.5 + sin(i), true)
+  })
+}
+function props(line, a, rand, rotors) {
+  const sea = line === 3
+  for (let j = 0; j < 9; j++) {
+    const d = a + 5 * j,
+      x = X(line, d),
+      z = Z(line, d)
+    if (d >= 51 && d <= 180) {
+      if (j % 3 === 0) {
+        const p = x - 5.92
+        tube(p, 3.63, z, 0.1, 7.26, steel, 0.088, 8)
+        box(p, 6.75, z, 1.94, 0.126, 0.12, steel)
+        for (const k of [-1, 0, 1]) {
+          tube(p + k * 0.76, 6.95, z, 0.093, 0.212, cream)
+          if (d < 163)
+            wire(
+              [p + k * 0.76, 7, z],
+              [X(line, d + 15) - 5.92 + k * 0.76, 7, Z(line, d + 15)],
+              0.43,
+              0.017,
+            )
+        }
+      }
+      for (let k of [-1, 1]) {
+        if (j % 2 === 0) cottage(x + 12 * k, z, (-k * pi) / 2, rand, rand() > 0.42 ? 5.2 : 3.25)
+        else tree(x + 7 * k, 0, z, 4 + rand() * 4, rand() > 0.7)
+        tree(x + 19 * k, 0, z, 7 + rand() * 3)
+      }
+    }
+    if (sea) {
+      if ((d > 179 && d < 238) || (d >= 760 && d < 961)) {
+        for (let k of [-1, 1]) {
+          if (k < 0 && d > 700) continue
+          const h = 8 + rand() * 3
+          stamp(stone, x + k * 11, Y(line, d) * 0.49, z, 7.2, h, 7.1, '#697969', detail)
+          tree(x + k * 10, Y(line, d) * 0.49 + h * 0.45, z, 6 + rand() * 6)
+        }
+      }
+      if (d >= 394 && d < 1020 && j === 3) {
+        const side = d > 740 ? -1 : rand() > 0.5 ? -1 : 1
+        sail(x + side * (36 + rand() * 55), z, 0.7 + rand() * 0.73)
+      }
+      if (d >= 410 && d < 985 && j === 6 && rand() > 0.47) {
+        const u = x - (53 + rand() * 80)
+        stamp(round, u, -3, z, 19, 7.7, 12, '#526c69', detail)
+        for (let k = 0; k < 13; k++)
+          tuft(u + rand() * 24 - 12, 3 + rand() * 1.2, z + rand() * 8 - 4, 1 + rand() * 3, '#386358')
+      }
+      if (d === 800) {
+        stamp(stone, x - 32, -2, z, 16, 9, 13, '#727e74', detail)
+        at(x - 32, 5, z, 0, () => beacon(0, 0, 12))
+        for (let i = 0; i < 8; i++) tuft(x - 25 + rand() * 5, 3 + rand() * 2, z + i - 4, 3.5, '#52834b')
+      }
+    } else {
+      if ((d > 180 && d < 492) || (d >= 655 && d < 1020)) {
+        for (let k of [-1, 1]) {
+          if (j % 3 === 0) tree(x + k * (26 + rand() * 5), 0, z, 5 + rand() * 4, rand() > 0.78)
+          if (j === 4 && d < 490) cottage(x + k * 30, z, (-k * pi) / 2, rand, 4.8)
+          if (d > 315 && d < 495)
+            for (let q = 0; q < 9; q++)
+              tuft(
+                x + k * (13 + rand() * 14),
+                0.49,
+                z + rand() * 4,
+                1.24,
+                rand() > 0.5 ? '#edb826' : '#88a832',
+              )
+          if (d < 321 || d > 850) {
+            if (k === -1)
+              box(x - 10.6, 0.11, z, 2.22, 0.18, 5.42, '#c6b485', detail, 0, heading(line, d))
+            box(x + k * 15, 0.031, z, 18, 0.062, 5.02, '#82c6b8', paddy)
+            if (j % 3 === 0) box(x + k * 15, 0.13, z + 2.5, 19, 0.26, 0.39, '#b5a65e', detail)
+            for (let i = 0; i < 5; i++)
+              box(x + k * 15, 0.1, z + i - 0.5, 16, 0.126, 0.087, '#9ebf4c', detail)
+          }
+          for (let i = 0; i < 3; i++)
+            tuft(x + k * (46 + rand() * 37), 2 + rand() * 8, z + i * 2, 5 + rand() * 6, '#408053')
+        }
+      }
+      if (d === 695 || d === 740 || d === 810 || d === 870)
+        windmill(x - 38, 0, z, 15 + rand() * 5, rotors)
+      if (d === 835) school(x - 32, z)
+      if (d === 905) gate(x - 14, z, pi / 2)
+      if (d >= 530 && d < 635 && j === 2)
+        for (let k of [-1, 1]) {
+          stamp(round, x + k * 45, -3, z, 16, 5, 24, '#57935c', detail)
+          tree(x + k * 45, 1, z, 9)
+        }
+    }
+  }
+  if (a === 1080) {
+    at(0, 0, Z(line, 1080), 0, () => station(line))
+    if (!sea) windmill(26, 0, Z(line, 1080) + 19, 21, rotors)
+  }
+}
+const paddy = new T.MeshPhongMaterial({ vertexColors: true, specular: '#ffffdf', shininess: 42 })
+export function section(line, index) {
+  const a = index * 45,
+    b = a + 45,
+    rand = seed(45 * line + index * 1099),
+    rotors = []
+  const group = moving(() => {
+    track(line, index === 1 && line === 3 ? 37.5 : index === 1 ? 49.5 : a, b)
+    props(line, a, rand, rotors)
+  })
+  group.add(earth(line, index === 1 && line === 3 ? 39 : a, b))
+  if (line === 4 && ((a >= 180 && a < 495) || (a >= 675 && a < 1025) || a === 1035 || a === 1080))
+    fields(group, a, rand)
+  return { group, rotors, grass: group.children.find((o) => o.isInstancedMesh) }
+}

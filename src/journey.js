@@ -1,7 +1,7 @@
 import { clockText } from './climate.js'
 import { audio } from './sound.js'
 
-export const stations = ['海岸通', '樱川町', '花见坂']
+export const stations = ['海岸通', '樱川町', '花见坂', '七里海岸', '稻穗原']
 export const goods = [
   ['樱花饭团', '桜ごはん', 168, 'rice', 5, '一丝盐渍樱花的香气。'],
   ['红鲑饭团', '紅鮭', 148, 'rice', 0, '海苔咔嚓一声，里面是烤鲑鱼。'],
@@ -43,7 +43,9 @@ export function pocket() {
       valid(p.visited) &&
       (!p.receipt || (list(p.receipt.cart) && valid(p.receipt.yen) && valid(p.receipt.minute))) &&
       (!p.ticket ||
-        ([0, 1, 2].includes(p.ticket.from) && [0, 1, 2].includes(p.ticket.to) && valid(p.ticket.minute)))
+        ([0, 1, 2, 3, 4].includes(p.ticket.from) &&
+          [0, 1, 2, 3, 4].includes(p.ticket.to) &&
+          valid(p.ticket.minute)))
     ) {
       if (![0, 1].includes(p.coffee) || ![1, 2, 3].includes(p.sips)) p.sips = 0
       for (const field of ['flowers', 'vase2', 'vase5'])

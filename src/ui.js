@@ -1,3 +1,5 @@
+import { views, localZ, stage } from './express.js'
+import { stations } from './journey.js'
 import { rooms } from './visits.js'
 import { clockText, setMinute, weatherNames } from './climate.js'
 import { sights, remaining } from './walk.js'
@@ -108,7 +110,8 @@ const skies = ['sun', 'sunset', 'moon']
 export function controls(game) {
   const { s, command, warp } = game
   document.querySelectorAll('[data-icon]').forEach((el) => (el.innerHTML = icon(el.dataset.icon)))
-  $('miniLand').innerHTML = mapArtwork()
+  const townMap = mapArtwork()
+  $('miniLand').innerHTML = townMap
   $('land').innerHTML =
     mapArtwork() +
     '<text x="0" y="-44" font-size="2.57" text-anchor="middle" fill="#387480" letter-spacing="1.16">桜 川 湾</text>'
@@ -164,6 +167,26 @@ export function controls(game) {
   }
   function update() {
     outingUI(s, change, icon)
+    $('railStart').hidden = !!(
+      s.panel ||
+      s.region ||
+      s.moved ||
+      s.mode !== 'walk' ||
+      s.item ||
+      s.pocket.ticket ||
+      s.pocket.receipt ||
+      s.pocket.sips ||
+      s.pocket.flowers != null
+    )
+    change('excursion', s.express ? 'train' : s.region, (v) => {
+      document.body.toggleAttribute('data-express', !!s.express)
+      $('miniLand').innerHTML = v
+        ? '<rect x="-80" y="-80" width="160" height="160" fill="#b2c699"/><path stroke="#fff4e5" stroke-width="4" d="M-60 -16H60M-60 16H60M-16 -70V70"/><path stroke="#6d615b" stroke-width="2.1" d="M5.73 -70V70"/><path stroke="#fff" stroke-width="1" stroke-dasharray="1 1" d="M5.73 -70V70"/><rect x="7.6" y="-10" width="4" height="20" fill="#c55558"/>' +
+          (v === 3 ? '<path d="M-38 -80V80" stroke="#7bc7da" stroke-width="20"/>' : '')
+        : townMap
+      $('locator').querySelector('.where span').innerHTML =
+        '<kbd>M</kbd>' + (s.express ? '行程线路' : s.region ? '区域地图' : '小镇地图')
+    })
     const playing = s.moved || !!s.item || s.mode === 'ride'
     change('body', [s.panel, s.target, s.locked, s.hidden, s.photo, playing].join(), () => {
       document.body.className = [
@@ -221,7 +244,8 @@ export function controls(game) {
     )
     change(
       'zone',
-      s.room?.name ||
+      (s.express ? stage(s.express.line, s.express.d) : s.region ? stations[s.region] : '') ||
+        s.room?.name ||
         (s.mode === 'ride'
           ? '樱川电车'
           : s.inside
@@ -264,8 +288,11 @@ export function controls(game) {
         )
         .join('')
     })
-    change('position', s.x.toFixed(2) + ' ' + s.z.toFixed(2), (v) => {
-      $('miniLand').setAttribute('transform', 'translate(' + -s.x + ' ' + -s.z + ')')
+    change('position', s.x.toFixed(2) + ' ' + (s.region ? localZ(s) : s.z).toFixed(2), (v) => {
+      $('miniLand').setAttribute(
+        'transform',
+        'translate(' + -s.x + ' ' + -(s.region ? localZ(s) : s.z) + ')',
+      )
     })
     const spin = 'rotate(' + ((-s.yaw * 180) / Math.PI).toFixed(2) + ')'
     change('spin', spin, (v) => $('pointer').setAttribute('transform', v))
@@ -297,8 +324,9 @@ export function controls(game) {
         notice.replaceChildren(badge, document.createTextNode(words))
       }
     })
-    const act =
-      s.waiting >= 0
+    const act = s.express
+      ? '切换 · ' + views[(s.express.view + 1) % 4]
+      : s.waiting >= 0
         ? '还有 ' + remaining(s) + ' 秒 · 取消候车'
         : s.mode === 'ride'
           ? s.trip.scenic && s.rail.travel

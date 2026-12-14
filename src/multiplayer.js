@@ -4,6 +4,7 @@ import { resident } from './people.js'
 import { heightAt } from './places.js'
 import { roomAt } from './visits.js'
 import { angle } from './puppet.js'
+import { ground, stationZ, localZ } from './express.js'
 
 const names = ['小樱', '青叶', '晴空', '枫叶', '千草', '琥珀', '白桃', '藤花']
 const colors = ['#c65372', '#18776e', '#4771aa', '#ae512e', '#608331', '#ac773a', '#cf6560', '#805b99']
@@ -60,18 +61,24 @@ export function multiplayer({ s, note }) {
     timer,
     waiting = false
   function display(label, peers = [], slot = null) {
-    s.visitors = peers.filter((p) => p.mode !== 'ride')
+    s.visitors = peers
+      .filter((p) => p.region === s.region && !p.service && p.mode !== 'ride')
+      .map((p) => ({ ...p, z: p.z + (s.region ? stationZ(s.region) : 0) }))
     s.networkState = { slot, peers, label }
     chip.hidden = false
     chip.textContent = label
     chip.disabled = slot === null
-    friends.innerHTML = peers
+    const dots = peers
+      .filter((p) => p.region === s.region && !p.service)
       .map(
         (p) => `<g transform="translate(${p.x} ${p.z})">
    <circle r="1.65" fill="${colors[p.slot]}" stroke="white" stroke-width=".5"/>
    <text y="-2.5" text-anchor="middle" font-weight="bold" font-size="3" stroke="#fffdf5" stroke-width=".85" paint-order="stroke" fill="#253452">${names[p.slot]}${p.mode === 'ride' ? ' · 乘车中' : p.wave ? ' · 你好' : ''}</text></g>`,
       )
       .join('')
+    friends.innerHTML = s.region ? '' : dots
+    const away = document.getElementById('awayFriends')
+    if (away) away.innerHTML = dots
   }
   function greet() {
     if (chip.disabled || s.panel || s.photo) return
@@ -93,14 +100,24 @@ export function multiplayer({ s, note }) {
     if (!active || waiting) return
     waiting = true
     const wave = waving
+    const ride = s.express
     let delay = 105
     const controller = new AbortController(),
       timeout = setTimeout(() => controller.abort(), 3500)
     try {
       const res = await send(
         {
-          x: s.x,
-          z: s.z,
+          x: ride ? 5.73 + s.seat * 0.9 : s.x,
+          z: ride
+            ? ride.view
+              ? (s.networkState.slot - 3.5) * 0.83
+              : s.aisle
+            : s.region
+              ? localZ(s)
+              : s.z,
+          region: s.region,
+          service: ride ? ride.line * (ride.back ? -1 : 1) : 0,
+          seated: !!s.seat,
           yaw: s.yaw % TAU,
           mode: s.mode,
           speed: s.panel ? 0 : Math.min(s.speed, 7),
@@ -121,7 +138,12 @@ export function multiplayer({ s, note }) {
         return
       }
       if (!res.ok) throw Error()
-      const { peers, slot } = await res.json()
+      const { peers, slot, run, elapsed } = await res.json()
+      if (ride && ride === s.express) {
+        ride.run = run
+        ride.event = run % 3
+        if (elapsed > ride.elapsed + 0.15) ride.elapsed = elapsed
+      }
       if (!joined && !s.started && !s.moved && slot) {
         s.x += slot % 2 ? 1.25 : 0
         s.z -= Math.floor(slot / 2) * 1.2
@@ -162,8 +184,16 @@ export function multiplayer({ s, note }) {
   update()
   return () => {
     for (const a of actors.values()) a.body.visible = false
-    if (s.mode === 'ride') return
-    for (const p of s.visitors) {
+    const ride = s.express
+    if (s.mode === 'ride' && !ride) return
+    const visible = ride
+      ? s.networkState.peers
+          .filter(
+            (p) => ride.run && p.run === ride.run && p.service === ride.line * (ride.back ? -1 : 1),
+          )
+          .map((p) => ({ ...p, z: s.rail.z + p.z }))
+      : s.visitors
+    for (const p of visible) {
       const distance = Math.hypot(p.x - s.x, p.z - s.z)
       if (distance > 40 || distance < 0.55) continue
       if (!actors.has(p.slot)) actors.set(p.slot, companion(p.slot))
@@ -174,15 +204,18 @@ export function multiplayer({ s, note }) {
       const snap = dt > 0.55 || Math.hypot(p.x - f.x, p.z - f.z) > 3
       const u = snap ? 1 : 1 - Math.exp(-dt * 14)
       f.x = snap ? p.x : f.x + (p.x - f.x) * u
-      f.z = snap ? p.z : f.z + (p.z - f.z) * u
+      f.z = snap || ride ? p.z : f.z + (p.z - f.z) * u
       f.yaw = snap ? p.yaw + Math.PI : f.yaw + angle(p.yaw + Math.PI - f.yaw) * u
       const room = roomAt(f.x, f.z)
-      f.y =
-        heightAt(f.x, f.z) +
-        (room?.kind === 'home' ? (p.mode === 'sit' ? -0.14 : 0.11) : room ? 0.05 : 0)
+      f.y = ride
+        ? 0.484
+        : s.region
+          ? ground(s, f.x, f.z)
+          : heightAt(f.x, f.z) +
+            (room?.kind === 'home' ? (p.mode === 'sit' ? -0.14 : 0.11) : room ? 0.05 : 0)
       f.walk = Math.min(1, p.speed / 3)
       f.phase += Math.min(dt, 0.2) * p.speed * 2.14
-      f.sitting = p.mode === 'sit'
+      f.sitting = p.mode === 'sit' || (ride && p.seated)
       f.canopy = p.shade ? 1 : 0
       if (p.wave && !f.waving) f.since = s.t
       f.waving = p.wave

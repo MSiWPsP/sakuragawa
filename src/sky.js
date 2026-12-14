@@ -173,7 +173,11 @@ const sky = new T.Mesh(
 // Keep the sea after the sky because it extends beyond the sky sphere.
 sky.renderOrder = mobile ? 1 : -100
 scene.add(sky)
+const ridgeStart = scene.children.length
 highlands(uniforms, seed)
+export const peaks = new T.Group()
+peaks.add(...scene.children.slice(ridgeStart))
+scene.add(peaks)
 // One planar reflection for the bay and river, both at the same elevation.
 // Oblique clipping keeps the terrain below the surface out of the reflection.
 const waterMirror = new T.PerspectiveCamera()
@@ -194,6 +198,14 @@ export function reflect(renderer, camera, s) {
   const proximity = Math.min(Math.abs(s.x + 27) - 4, s.z + 41)
   const weight = 1 - T.MathUtils.smoothstep(proximity, 6, 15)
   uniforms.reflectionWeight.value = 0
+  if (s.express || s.region) {
+    if (s.waterLevel == null || !reflectionsEnabled(s) || s.pitch > 0.59) return
+    uniforms.reflectionWeight.value = 0.86
+    mirrorView(renderer, camera, s, waterMirror, reflection, uniforms.reflectedVP.value, s.waterLevel, [
+      water,
+    ])
+    return
+  }
   if (weight <= 0 || !reflectionsEnabled(s) || s.pitch > 0.65) return
   uniforms.reflectionWeight.value = weight
   mirrorView(renderer, camera, s, waterMirror, reflection, uniforms.reflectedVP.value, -1.1, [water])
@@ -249,6 +261,7 @@ export function waterAt(x, y, z, w, d) {
   plane.rotation.x = -pi / 2
   plane.position.set(x, y, z)
   scene.add(plane)
+  return plane
 }
 export const sun = new T.DirectionalLight(),
   ambient = new T.HemisphereLight()
@@ -489,8 +502,10 @@ export function atmosphere(s, camera, renderer) {
     sun.color.lerp(nightColor, moonlight)
   }
   sun.position.copy(direction).multiplyScalar(100)
-  sun.position.z += 4
-  sun.target.position.z = 4
+  const anchor = s.express || s.region ? Math.round(s.rail.z / 12) * 12 : 4
+  if (sun.target.position.z !== anchor) renderer.shadowMap.needsUpdate = true
+  sun.position.z += anchor
+  sun.target.position.z = anchor
   lighting(s.lamps)
   if (
     lastTime < 0 ||
