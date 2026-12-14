@@ -490,6 +490,29 @@ function bench(side, z, len) {
     rod([side * 0.769, 1.19, edge], [side * 1.173, 1.19, edge], 0.023, rim)
   }
 }
+// Build outside at(railX, ...). It bakes the track offset into vertices,
+// but a swinging handle needs its vertices relative to the pivot on the bar.
+function handrails() {
+  const y = 2.654
+  for (const side of [-1, 1]) {
+    const x = railX + side * 0.714
+    rod([x, y, -4.62], [x, y, 4.62], 0.035, rim)
+    for (const z of [-4.56, -0.94, 0.94, 4.56]) rod([x, y, z], [x, 2.93, z], 0.022, rim)
+    for (let i = -3; i <= 3; i++) {
+      const z = i * 1.45
+      rod([x, y, z - 0.028], [x, y, z + 0.028], 0.043, metal)
+      const strap = moving(() => {
+        rod([0, 0, 0], [0, -0.205, 0], 0.014, wood)
+        ring(0, -0.289, 0, 0.082, 0.018, cream, detail, 0, pi / 2)
+      })
+      strap.position.set(x, y, z)
+      effects.push((s) => {
+        strap.rotation.z =
+          !s.quietMotion && s.rail.travel ? 0.121 * Math.sin(s.t * 2.7 + z * 0.11) : 0
+      })
+    }
+  }
+}
 export function cabin() {
   const info = onboardScreen()
   passengers()
@@ -583,23 +606,14 @@ export function cabin() {
           box(k * 1.035, 2.651, j, 0.242, 0.254, 0.683, j < 0 ? '#764538' : '#3c606b')
           for (let f of [-1, 1]) box(k * 1.035, 2.651, j + 0.228 * f, 0.26, 0.268, 0.04, trim)
         }
-        rod([k * 0.714, 2.654, -4.889], [k * 0.714, 2.654, 4.897], 0.035, rim)
         for (let i = -3; i <= 3; i++) {
-          let z = i * 1.394 + 0.63
+          const z = i * 1.394 + 0.63
           if (k < 0 || Math.abs(Math.abs(z) - 1.946) > 0.673)
             box(k * 1.247, 1.884, z, 0.098, 1.137, 0.096, wood)
-          const strap = moving(() => {
-            rod([0, 0, 0], [0, -0.202, 0], 0.014, wood)
-            ring(0, -0.289, 0, 0.082, 0.018, cream, detail, 0, pi / 2)
-          })
-          strap.position.set(k * 0.715, 2.656, z)
-          effects.push((s) => {
-            strap.rotation.z =
-              !s.quietMotion && s.rail.travel ? 0.121 * Math.sin(s.t * 2.7 + z * 0.11) : 0
-          })
         }
       }
     })
+    handrails()
   })
   glazing(car)
   car.visible = false
