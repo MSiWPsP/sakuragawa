@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { surface, waterGrid } from './water.js'
+import { highlands, terrainSeed } from './terrain.js'
 import {
   V,
   scene,
@@ -29,7 +31,13 @@ function panorama(c, w, h) {
       y = rnd(350, 905),
       r = rnd(14, 72) * (y < 530 ? 0.55 : 1)
     for (let j = 0; j < 13; j++)
-      puff(x + r * rnd(-4, 4), y + r * rnd(-0.5, 0.55), rnd(0.4, 3) * r, rnd(0.02, 0.11) * r, '#fffcff44')
+      puff(
+        x + r * rnd(-4, 4),
+        y + r * rnd(-0.5, 0.55),
+        rnd(0.4, 3) * r,
+        rnd(0.02, 0.11) * r,
+        '#fffcff44',
+      )
     let tops = []
     for (let j = -7; j <= 7; j++) {
       let a = x + r * j * 0.4,
@@ -58,75 +66,6 @@ function panorama(c, w, h) {
       )
   }
 }
-function mountain(c, w, h) {
-  // Summit and branching ravines, seen from across the bay.
-  const peak = 118,
-    base = 890,
-    cx = w * 0.5
-  const outline = (x) => {
-    let f = Math.abs((x - cx) / 1250)
-    return (
-      peak +
-      Math.max(0, (1 - Math.exp(-1.95 * (f - 0.092))) * 960) +
-      sin(x * 0.01) * 5 +
-      sin(x * 0.08) * 3 +
-      sin(x * 0.21) * 1.7
-    )
-  }
-  c.beginPath()
-  c.moveTo(0, h)
-  for (let i = 0; i < w; i++) c.lineTo(i, outline(i))
-  c.lineTo(w, h)
-  c.closePath()
-  c.clip()
-  const grad = c.createLinearGradient(0, peak, 0, base)
-  grad.addColorStop(0, '#7488bb')
-  grad.addColorStop(0.55, '#7d9bc6')
-  grad.addColorStop(0.95, '#c3dcee')
-  c.fillStyle = grad
-  c.fillRect(0, 0, w, h)
-  function streak(x1, y1, x2, y2, wd, col) {
-    c.beginPath()
-    c.moveTo(x1 - wd / 2, y1)
-    c.quadraticCurveTo(mix(x1, x2, 0.34), mix(y1, y2, 0.56), x2, y2)
-    c.lineTo(x1 + wd / 2, y1)
-    c.fillStyle = col
-    c.fill()
-  }
-  for (let i = 0; i < 840; i++) {
-    let x = rnd(-1, 1),
-      a = cx + x * 220,
-      b = cx + x * rnd(540, 1500)
-    streak(a, 76, b, rnd(570, 900), rnd(6, 100), x > 0 ? '#f2e4ff24' : '#394c8325')
-  }
-  c.fillStyle = '#fbfcff'
-  c.fillRect(0, 0, w, 225)
-  for (let i = -410; i <= 410; i += 2) {
-    const x = cx + i,
-      f = i / 410,
-      y = outline(x),
-      t = 360 + sin(i * 0.04) * 28 + sin(i * 0.099) * 21 + rnd(-24, 20)
-    const snow = i < 0 && sin(i * 0.077) < 0.56 ? '#c2d7f4' : '#fffefb'
-    streak(x, Math.min(187, y - 4), x + f * 380 + rnd(-15, 15), t + rnd(-50, 120), rnd(3, 29), snow)
-  }
-  for (let i = 0; i < 180; i++) {
-    const f = rnd(-1, 1)
-    streak(
-      cx + f * 595,
-      rnd(438, 637),
-      cx + f * 135,
-      rnd(163, 404),
-      rnd(3, 30),
-      f < 0 ? '#617fb370' : '#91abc956',
-    )
-  }
-  const m = c.createLinearGradient(0, 200, 0, 870)
-  m.addColorStop(0, '#d9edff00')
-  m.addColorStop(0.7, '#cee4f465')
-  m.addColorStop(1, '#c9e5f6')
-  c.fillStyle = m
-  c.fillRect(0, 0, w, h)
-}
 function hills(c, w, h) {
   for (let k = 0; k < 4; k++) {
     c.fillStyle = ['#a8c6dc', '#8ab1cf', '#7ba3ba', '#6493a8'][k]
@@ -153,19 +92,20 @@ function hills(c, w, h) {
     c.fill()
   }
 }
+const cloud = {
+  value: texture(
+    smallDevice
+      ? canvas(4096, 512, (c) => {
+          c.scale(0.5, 0.5)
+          panorama(c, 8192, 1024)
+        })
+      : canvas(8192, 1024, panorama),
+    true,
+  ),
+}
+const seed = terrainSeed()
 const uniforms = {
-  cloud: {
-    value: texture(
-      smallDevice
-        ? canvas(4096, 512, (c) => {
-            c.scale(0.5, 0.5)
-            panorama(c, 8192, 1024)
-          })
-        : canvas(8192, 1024, panorama),
-      true,
-    ),
-  },
-  mount: { value: texture(canvas(2560, 1024, mountain)) },
+  cloud,
   ridge: { value: texture(canvas(4096, 512, hills), true) },
   high: { value: new T.Color() },
   low: { value: new T.Color() },
@@ -193,7 +133,7 @@ const sky = new T.Mesh(
  void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
  `,
     fragmentShader: `
- uniform sampler2D cloud,mount,ridge;
+ uniform sampler2D cloud,ridge;
  uniform vec3 high,low,haze,wash,sun,moon;
  uniform float cover,flash,solar;
  uniform float time,night;
@@ -222,11 +162,8 @@ const sky = new T.Mesh(
    col=mix(col,grey,cover*(.89+.11*mass));
    col+=flash*vec3(.23,.27,.33)*mass;
   }
-  vec2 uv=vec2(.5+(a-.116)/.986,(y+.017)*2.84);
-  vec4 peak=texture2D(mount,uv);
-  col=mix(col,peak.rgb*wash,peak.a*(1.-.93*cover)*smoothstep(.0,.15,y)*step(uv.y,1.)*step(abs(uv.x-.5),.5));
   vec4 hill=texture2D(ridge,vec2(a/6.2832+.5,(y+.025)*6.));
-  col=mix(col,hill.rgb*wash,hill.a*(1.-.65*cover)*step(y,.12)*smoothstep(-.074,-.001,y)*.9);
+  col=mix(col,hill.rgb*wash,hill.a*(1.-.65*cover)*step(y,.12)*smoothstep(-.074,-.001,y)*.9*smoothstep(.73,1.42,abs(a)));
   gl_FragColor=vec4(col,1.);
   #include <colorspace_fragment>
  }`,
@@ -236,6 +173,7 @@ const sky = new T.Mesh(
 // Keep the sea after the sky because it extends beyond the sky sphere.
 sky.renderOrder = mobile ? 1 : -100
 scene.add(sky)
+highlands(uniforms, seed)
 // One planar reflection for the bay and river, both at the same elevation.
 // Oblique clipping keeps the terrain below the surface out of the reflection.
 const waterMirror = new T.PerspectiveCamera()
@@ -248,66 +186,7 @@ Object.assign(uniforms, {
   reflectedVP: { value: new T.Matrix4() },
   reflectionWeight: { value: 0 },
 })
-const water = new T.ShaderMaterial({
-  uniforms,
-  vertexShader: `
- varying vec3 pos;
- void main(){pos=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);}
- `,
-  fragmentShader: `
- uniform float time,night;
- uniform vec3 sea,deep,haze,sun,wash;
- uniform float cover,rainfall;
- uniform sampler2D reflected;
- uniform mat4 reflectedVP;
- uniform float reflectionWeight;
- varying vec3 pos;
- float hash(vec2 p){vec3 r=fract(p.xyx*vec3(.1031,.103,.0973));r+=dot(r,r.yzx+33.33);return fract((r.x+r.y)*r.z);}
- float noise(vec2 p){
-   vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
-   return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
- }
- void main(){
-   vec2 p=pos.xz;
-   float d=length(pos-cameraPosition);
-   vec2 q=p*vec2(1.6,14.)+vec2(.03,-.59)*time;
-   float n=noise(q+noise(p*3.+time*.32)*2.2)*.7+noise(q*.42+time*.96)*.3;
-   vec3 col=mix(sea,deep,smoothstep(6.,60.,d)+.15*(n-.5));
-   vec4 ref=reflectedVP*vec4(pos,1.);
-   vec2 uv=ref.xy/ref.w*.5+.5+vec2((n-.5)*.027,(noise(q*.62)-.5)*.075);
-   vec3 refl=texture2D(reflected,clamp(uv,.001,.999)).rgb;
-   float drops=0.;
-   if(rainfall>.008 && d<24.){
-     for(int j=0;j<2;j++){
-       vec2 cell=p*(1.66+float(j)*.58)+float(j)*19.;
-       vec2 index=floor(cell);
-       float h=hash(index);
-       vec2 delta=fract(cell)-.5+.32*(vec2(h,hash(3.+index))-.5);
-       float age=fract(time*1.74+h);
-       float wave=length(delta)-age*.34;
-       float ring=(1.-smoothstep(.007,.041,abs(wave)))*(1.-age)*smoothstep(0.,.085,age);
-       drops+=ring;
-     }
-     drops*=rainfall*(1.-smoothstep(9.,24.,d));
-   }
-   float bank=1.-smoothstep(.05,2.8,min(abs(p.x+23.),abs(p.x+31.)));
-   float river=step(-41.,p.y);
-   col*=1.-.34*bank*river;
-   col=mix(col,refl*vec3(.88,.94,.99),reflectionWeight*mix(.31,.61,river)*(.83+.17*n));
-   col+=drops*vec3(.16,.21,.28);
-   col+=wash*(.042*smoothstep(.54,.62,n)+.105*smoothstep(.68,.71,n)+.54*smoothstep(.8,.875,n));
-   // The band of reflected light narrows as the eye approaches water level.
-   vec3 toEye=normalize(cameraPosition-pos);
-   vec3 rippleNormal=normalize(vec3(.18*(noise(q.yx*.32)-.5),1.,.44*(n-.5)));
-   vec3 halfDir=normalize(sun+toEye);
-   float glint=max(0.,dot(halfDir,rippleNormal));
-   float shine=.21*pow(glint,90.)+2.5*pow(glint,1200.);
-   col+=mix(vec3(1.,.73,.39),vec3(.66,.78,1.),night*night)*shine*(1.-cover)*mix(1.,.36,river);
-   col=mix(col,haze,max(smoothstep(90.,370.,d)*.5,cover*smoothstep(9.,61.,d)));
-   gl_FragColor=vec4(col,1.);
-   #include <colorspace_fragment>
- }`,
-})
+const water = surface(uniforms)
 export function reflectionsEnabled(s) {
   return s.reflections === 'on' || (s.reflections === 'auto' && !s.low)
 }
@@ -361,7 +240,11 @@ export function mirrorView(renderer, camera, s, mirror, target, vp, height, hide
   for (const item of hide) item.visible = true
 }
 export function waterAt(x, y, z, w, d) {
-  const plane = new T.Mesh(new T.PlaneGeometry(w, d), water)
+  const plane = new T.Mesh(waterGrid(w, d), water)
+  plane.onBeforeRender = () => {
+    water.uniforms.shadowTex.value = sun.shadow.map?.texture || null
+    water.uniforms.fromWorld.value = sun.shadow.matrix
+  }
   if (mobile) plane.renderOrder = 2
   plane.rotation.x = -pi / 2
   plane.position.set(x, y, z)

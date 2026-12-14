@@ -27,7 +27,7 @@ function choose(array) {
   return array[Math.floor(rand(0, array.length))]
 }
 
-const bark = new T.MeshLambertMaterial({
+export const bark = new T.MeshLambertMaterial({
   vertexColors: true,
   map: texture(
     canvas(256, 384, (c, w, h) => {

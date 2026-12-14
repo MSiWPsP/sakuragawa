@@ -1,4 +1,5 @@
 import { cat } from './cats.js'
+import { riverStone } from './water.js'
 import {
   moving,
   effects,
@@ -114,7 +115,7 @@ function shrine() {
         tree(5.843 * k, 2.222 + i * 5.491, rnd(0.983, 1.27), i % 3 !== 0)
         bush(k * 4.918, 5.21 + i * 4.534, 1.399, 0, true)
       }
-      for (let i = 0; i < 6; i++) pine(k * 8.05, -3.34 + i * 3.57, rnd(1.25, 2.101))
+      for (let i = 0; i < 6; i++) pine(k * 8.05, -3.34 + i * 3.57, rnd(1.25, 2.101), true)
     }
     collider(0, 0.363, 9.39, 7.478, 'shrine')
     action(0, 4.969, 3.07, 'fortune', '摇铃求签')
@@ -207,7 +208,10 @@ function canal() {
   }
   for (let x of [-28.946, -25.113]) {
     for (let j = 0; j < 12; j++) {
-      lump(x + rnd(-0.793, 0.793), -1.118, rnd(-38, 44), 0.552, 0.27, 0.559, '#677578')
+      const rx = x + rnd(-0.793, 0.793),
+        rz = rnd(-38, 44)
+      lump(rx, -1.118, rz, 0.552, 0.27, 0.559, '#677578')
+      riverStone(rx, rz)
     }
   }
 }
@@ -387,7 +391,13 @@ function lanternWalk() {
     wire([-3.58, 7.719, z], [7.64, 6.644, z], 0.478, 0.025)
     for (let j = 0; j < 10; j++) {
       const u = (j + 1) / 11
-      lantern(-3.58 + 11.22 * u, 7.441 - 1.075 * u - 0.478 * 4 * u * (1 - u), z, 0.979, j % 2 ? '桜' : '')
+      lantern(
+        -3.58 + 11.22 * u,
+        7.441 - 1.075 * u - 0.478 * 4 * u * (1 - u),
+        z,
+        0.979,
+        j % 2 ? '桜' : '',
+      )
     }
   }
 }

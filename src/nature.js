@@ -1,7 +1,8 @@
 import * as T from 'three'
-import { cherry } from './sakura.js'
+import { cherry, bark } from './sakura.js'
 import {
   local,
+  branch,
   smallDevice,
   lump,
   rod,
@@ -54,8 +55,11 @@ function foliage() {
     }),
   )
   map.anisotropy = 1
-  const m = glowMat(0.22, 0.055, { map, alphaTest: 0.43, side: T.DoubleSide })
-  m.userData.tuft = true
+  return leafMaterial(map, 0.43, true)
+}
+function leafMaterial(map, alphaTest, curved) {
+  const m = glowMat(0.22, 0.055, { map, alphaTest, side: T.DoubleSide })
+  m.userData.tuft = curved
   const base = m.onBeforeCompile
   m.onBeforeCompile = (s) => {
     base(s)
@@ -209,21 +213,130 @@ export function pot(x, z, size = 1, y = 0) {
     lump(xx, y + h, zz, s * 0.08, s * 0.071, s * 0.08, flowers, detail)
   }
 }
-export function pine(x, z, s) {
-  tube(x, 2.2 * s, z, 0.19 * s, s * 4.4, '#694940', 0.08 * s)
-  for (let j = 0; j < 5; j++) {
-    const w = (1.95 - 0.24 * j) * s
-    tube(
-      x,
-      (2.25 + j * 1.02) * s,
-      z,
-      w,
-      3.7 * s,
-      ['#325c53', '#3f6f5c', '#4d775b', '#598767', '#63906a'][j],
-      0.04,
-      10,
-    )
+// Compact black pines, with layers of sunlit needle fans on crooked boughs.
+let pineSeed = 634
+function pr(a = 0, b = 1) {
+  pineSeed = (Math.imul(1664525, pineSeed) + 1013904223) >>> 0
+  return a + ((b - a) * pineSeed) / 4294967296
+}
+function needleSpray() {
+  const image = canvas(512, 320, (c) => {
+    c.lineCap = 'round'
+    for (let i = 0; i < 118; i++) {
+      const a = pr(0, TAU),
+        r = Math.sqrt(pr()),
+        x = 254 + 182 * r * cos(a),
+        y = 172 + 72 * r * sin(a) + 0.001 * (x - 255) ** 2
+      const g = (256 - y) / 200 + pr(-0.18, 0.18)
+      const stroke = (ax, ay, bx, by, w, col) => {
+        c.lineWidth = w
+        c.strokeStyle = col
+        c.beginPath()
+        c.moveTo(ax, ay)
+        c.lineTo(bx, by)
+        c.stroke()
+      }
+      stroke(255, 239, x, y, pr(3, 8), '#243f34')
+      const col = ['#244941', '#355e46', '#467853', '#669559', '#93b969', '#b1cb72']
+      for (let j = 0; j < 20; j++) {
+        const t = pr(-1.64, 1.64),
+          h = pr(19, 63)
+        const dx = x + sin(t) * h,
+          dy = y - cos(t) * h
+        stroke(x, y, dx, dy, pr(2, 6), col[clamp(Math.floor(g * 4 + pr(-1, 2)), 0, 5)])
+        for (let f = -1; f < 2; f++)
+          stroke(
+            dx,
+            dy,
+            dx + sin(t + f * 0.46) * 17,
+            dy - cos(t + f * 0.46) * 17,
+            pr(1.4, 3.3),
+            col[clamp(Math.floor(g * 4 + pr(0.3, 3)), 0, 5)],
+          )
+      }
+    }
+  })
+  return texture(image)
+}
+const needleMap = needleSpray()
+const needles = leafMaterial(needleMap, 0.34, true),
+  farNeedles = leafMaterial(needleMap, 0.34, false)
+export function pine(x, z, size, near = false) {
+  const s = 0.64 + size * 0.31,
+    seed = pr(0, TAU)
+  const p = (a, y, b) => local(x + s * a, s * y, z + s * b)
+  const stem = (h) => [
+    0.19 * sin(h * 1.94 + seed) - 0.19 * sin(seed) + 0.044 * h,
+    h,
+    0.14 * sin(h * 2) * cos(seed),
+  ]
+  const trunk = [],
+    radii = []
+  for (let i = 0; i <= 10; i++) {
+    trunk.push(p(...stem(i * 0.48)))
+    radii.push(s * (0.149 - 0.012 * i + (i === 0 ? 0.09 : 0)))
   }
+  branch(trunk, radii, bark, '#ab9084', near ? 10 : 6)
+  if (near) {
+    collider(x, z, 0.33 * s, 0.33 * s, 'tree')
+    shade(x, z, 1.88 * s, 1.8 * s, 0.022)
+    for (let j = 0; j < 6; j++)
+      branch(
+        [
+          trunk[1],
+          p(0.27 * cos(j), 0.085, 0.27 * sin(j)),
+          p(0.57 * cos(j * 1.05), 0.015, 0.57 * sin(j * 1.05)),
+        ],
+        [0.109 * s, 0.075 * s, 0.009 * s],
+        bark,
+        '#b29a80',
+        6,
+      )
+  }
+  function spray(a, h, b, w, angle) {
+    const layers = near ? 7 : 4
+    for (let k = 0; k < layers; k++) {
+      const f = k * 2.4 + angle,
+        u = pr(0.93, 1.21) * w
+      plane(
+        x + s * (a + cos(f) * w * 0.19),
+        s * (h + pr(-0.085, 0.125)),
+        z + s * (b + sin(f) * w * 0.19),
+        s * u,
+        s * u * 0.56,
+        near ? needles : farNeedles,
+        k < 2 ? '#9eb8af' : h > 4 ? '#fffeda' : '#eaf4d3',
+        f,
+        pr(-1.4, 0.29),
+        pr(-0.28, 0.28),
+      )
+    }
+  }
+  const count = near ? 13 : 10
+  for (let i = 0; i < count; i++) {
+    const t = i / count,
+      a = i * 2.399 + seed,
+      h = 1.23 + t * 3.36 + pr(-0.1, 0.1)
+    const [tx, , tz] = stem(h),
+      l = (1.42 - 0.73 * t) * pr(0.75, 1.05)
+    const tip = (r, y, d = 0) => [tx + cos(a + d) * l * r, h + y, tz + sin(a + d) * l * r]
+    const elbow = tip(0.49, 0.1, 0.16),
+      end = tip(1, 0.43)
+    branch(
+      [p(tx, h, tz), p(...elbow), p(...tip(0.88, 0.22)), p(...end)],
+      [0.082 * s, 0.058 * s, 0.034 * s, 0.009 * s],
+      bark,
+      '#be9888',
+      near ? 6 : 4,
+    )
+    spray(...end, pr(1.17, 1.43) - t * 0.39, a)
+    if (near || i % 2 === 0) {
+      const fork = tip(0.81, 0.54, i % 2 ? 0.64 : -0.63)
+      branch([p(...elbow), p(...fork)], [0.044 * s, 0.01 * s], bark, '#b79386', 4)
+      spray(...fork, 0.99 - t * 0.23, a + 1)
+    }
+  }
+  spray(...stem(4.8), 1.47, seed)
 }
 const petalInks = ['#ff94b3', '#ffb9d8', '#fff5ef', '#ffd8e4', '#fff3f7']
 // A split tip and an off-axis fold catch small highlights as a petal tumbles.
@@ -436,7 +549,8 @@ export function petals() {
       `
       shader.vertexShader =
         header + shader.vertexShader.replace('#include <begin_vertex>', water ? drift : fall)
-      if (!water) shader.vertexShader = shader.vertexShader.replace('#include <beginnormal_vertex>', wind)
+      if (!water)
+        shader.vertexShader = shader.vertexShader.replace('#include <beginnormal_vertex>', wind)
     }
     field.frustumCulled = false
     field.receiveShadow = true
