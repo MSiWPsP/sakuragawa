@@ -1,3 +1,4 @@
+import { fieldRest } from './inaho-rest.js'
 import * as T from 'three'
 import { scene, mobile } from './kit.js'
 import { mirrorView, reflectionsEnabled } from './sky.js'
@@ -218,6 +219,7 @@ export function rainfall(camera) {
       const roofLine = s.express ? 0 : s.region
       if (roofLine !== lastRoofLine) {
         const rooms = (terminalVenues[roofLine] || []).filter((v) => v.d && v.w)
+        if (roofLine === 4) rooms.push(fieldRest)
         u.terminalRoofCount.value = Math.min(rooms.length, 6)
         rooms
           .slice(0, 6)

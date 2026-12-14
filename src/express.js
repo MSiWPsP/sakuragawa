@@ -3,6 +3,7 @@ import { audio } from './sound.js'
 import { recordRide, stations, stops } from './journey.js'
 import { venueFits } from './terminal-venues.js'
 import { beachHeight, pierFits, pierHeight, pierView } from './harbor-pier.js'
+import { fieldRest } from './inaho-rest.js'
 import { inahoFits } from './inaho-town.js'
 import { stationGuideNear, stationGuideFits } from './trail-guides.js'
 
@@ -130,6 +131,8 @@ export function regionalPrompt(s) {
     return { id: 'return', name: '乘车返回樱川町' }
   if (s.region === 3 && Math.abs(s.x - pierView[0]) < 1.5 && Math.abs(t - pierView[1]) < 0.95)
     return { id: 'look', name: '在旧栈桥看红帆', yaw: 2.04, pitch: -0.05 }
+  if (s.region === 4 && Math.abs(s.x - fieldRest.x) < 1.2 && t > fieldRest.z - 1.34 && t < fieldRest.z - 0.24)
+    return { id: 'field-rest', name: '坐在田边看鸟居' }
   const item = sightsOutside[s.region].find(([x, z]) => Math.hypot(x - s.x, t - z) < 4)
   return item ? { id: 'look', name: '欣赏' + item[2], yaw: item[3], pitch: item[4] } : null
 }

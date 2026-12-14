@@ -1,6 +1,7 @@
 // S05: station-local metres. X is east; positive Z is south. The two
 // level crossings at z=±16 and the western field path at x=-17 belong to
 // wayside.js. Keep these definitions independent of streamed mesh lifetimes.
+import { fieldRest, fieldRestFits } from './inaho-rest.js'
 import {
   at,
   box,
@@ -16,6 +17,8 @@ import {
   solids,
   painted,
   lettering,
+  label,
+  plane,
   decal,
   pi,
   sin,
@@ -106,6 +109,7 @@ const blocks = [
   [-25, 26.36, 0.5, 0.5], // existing torii posts
 ]
 export function inahoFits(x, z) {
+  if (!fieldRestFits(x, z)) return false
   for (const { v, c, s } of rooms) {
     const a = x - v.x,
       b = z - v.z,
@@ -501,6 +505,33 @@ function farmyard() {
   b(-1, 1.57, 11.5, 0.64, 0.118, 0.429, clay)
 }
 
+function waitingShelter() {
+  // Clay-and-gravel spur beyond the torii; no new quest or postcard requirement.
+  floor(-28.2, 0.035, 24, 11.2, 1.48, detail, '#c5aa7a')
+  floor(-33.6, 0.038, 25.51, 1.56, 3.16, detail, '#c5aa7a')
+  at(fieldRest.x, 0, fieldRest.z, 0, () => {
+    b(0, 0.035, 0, 3.35, 0.07, 2.99, '#baa17d')
+    for (const x of [-1.42, 1.42]) {
+      for (const z of [-1.24, 1.24]) {
+        b(x, 0.16, z, 0.31, 0.31, 0.31, '#8b897a')
+        b(x, 1.57, z, 0.125, 2.84, 0.145, bark)
+      }
+      b(x, 2.92, 0, 0.17, 0.18, 2.76, pine)
+    }
+    for (const z of [-1.24, 1.24]) b(0, 2.91, z, 3.19, 0.17, 0.158, pine)
+    roof(2.69, 2.22, 2.96, 0.18, '#4d675e')
+    for (const x of [-0.74, 0.74]) {
+      b(x, 0.229, 0.07, 0.085, 0.46, 0.38, bark)
+      b(x, 0.66, 0.31, 0.065, 0.56, 0.06, bark)
+      tube(x * 1.5, 2.35, 0.76, 0.104, 0.22, '#ffe0a0', 0.11, 8, lit)
+    }
+    for (const z of [-0.08, 0.07, 0.22]) b(0, 0.45, z, 1.8, 0.08, 0.134, pine)
+    b(0, 0.78, 0.31, 1.84, 0.17, 0.09, pine)
+    b(0, 2.61, -1.27, 1.84, 0.34, 0.08, bark)
+    plane(0, 2.61, -1.32, 1.72, 0.26, label('田の休み処', green, snow, 6.6), 0xffffff, pi)
+  })
+}
+
 export function buildInahoTown(rotors) {
   // Keep the through route continuous. The original crossing paths and
   // the row of flowering fields / torii / windmill remain in wayside.js.
@@ -530,4 +561,5 @@ export function buildInahoTown(rotors) {
   sheds.forEach(barn)
   farmyard()
   waterwheel(rotors)
+  waitingShelter()
 }

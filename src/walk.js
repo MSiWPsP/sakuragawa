@@ -1,3 +1,4 @@
+import { fieldRest } from './inaho-rest.js'
 import {
   expressService,
   positionView,
@@ -463,6 +464,16 @@ export function walk(screen, life) {
         }
         s.speech = '喵～ 小猫蹭了蹭你的手心'
         note(s.speech, 2.57)
+        break
+      case 'field-rest':
+        s.sea = [s.x, s.z, s.yaw, s.pitch]
+        s.x = fieldRest.x
+        s.z += fieldRest.z + 0.07 - localZ(s)
+        s.yaw = -1.23
+        s.pitch = 0.008
+        s.mode = 'sit'
+        stop()
+        note(s.rain > 0.18 ? '雨落在瓦上，鸟居在稻田那一边。' : '停一会儿，看风穿过田埂。', 3)
         break
       case 'river-rest':
         s.sea = [s.x, s.z, s.yaw, s.pitch]

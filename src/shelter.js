@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { fieldRest, fieldRoof } from './inaho-rest.js'
 
 // The same footprint determines a dry patch on the road, shelter for an
 // actor and the lower end of a falling drop. Moving cars are checked separately.
@@ -23,6 +24,7 @@ export function updateShelter(s) {
       ? '电车'
       : s.region
         ? s.terminalVenue?.name ||
+          (s.region === 4 && fieldRoof(s.x, s.z - 1078) ? fieldRest.name : '') ||
           (Math.abs(s.x - 9.6) < 2.1 && Math.abs(s.z - (s.region === 3 ? -1082 : 1078)) < 10
             ? '站台'
             : '')
