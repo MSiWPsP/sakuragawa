@@ -116,6 +116,7 @@ export function multiplayer({ s, note }) {
               ? localZ(s)
               : s.z,
           region: s.region,
+          origin: ride ? s.trip.from : 1,
           service: ride ? ride.line * (ride.back ? -1 : 1) : 0,
           seated: !!s.seat,
           yaw: s.yaw % TAU,

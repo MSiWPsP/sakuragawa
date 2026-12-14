@@ -1,6 +1,7 @@
 import { clockText } from './climate.js'
 import { audio } from './sound.js'
 
+export const stops = [-28, -2, 34]
 export const stations = ['海岸通', '樱川町', '花见坂', '七里海岸', '稻穗原']
 export const goods = [
   ['樱花饭团', '桜ごはん', 168, 'rice', 5, '一丝盐渍樱花的香气。'],

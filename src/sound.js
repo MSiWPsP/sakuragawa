@@ -1,5 +1,5 @@
 import { clamp } from './kit.js'
-// A small procedural soundscape. All sources start inside a user gesture.
+// A small procedural soundscape. Try autoplay, then unlock on the first gesture if required.
 let ctx, out, bed, rail, sea, noise, rainLeft, rainRight, roof
 let nextDrop = 0,
   lastThunder = -100,
@@ -92,18 +92,40 @@ const notes = [
   76, 74, 0, 71, 0,
 ]
 export const audio = {
-  enabled: false,
+  enabled: !!window.AudioContext,
+  start() {
+    if (!this.enabled) return
+    try {
+      initialize()
+    } catch {
+      this.enabled = false
+      return
+    }
+    out.gain.setTargetAtTime(0.52, ctx.currentTime, 0.12)
+    const unlock = () => {
+      if (this.enabled && !document.hidden && ctx.state !== 'running') ctx.resume().catch(() => {})
+    }
+    const gestures = ['pointerdown', 'pointerup', 'keydown', 'click']
+    if (ctx.state !== 'running') {
+      for (const event of gestures) window.addEventListener(event, unlock, true)
+      ctx.onstatechange = () => {
+        if (ctx.state !== 'running') return
+        for (const event of gestures) window.removeEventListener(event, unlock, true)
+        ctx.onstatechange = null
+      }
+      unlock()
+    }
+  },
   toggle() {
-    if (!window.AudioContext) return false
-    if (!ctx) initialize()
-    ctx.resume().catch(() => {})
+    if (!out) return false
+    if (!this.enabled) ctx.resume().catch(() => {})
     this.enabled = !this.enabled
     out.gain.setTargetAtTime(this.enabled ? 0.52 : 0, ctx.currentTime, 0.07)
     if (this.enabled) this.cue('start')
     return this.enabled
   },
   cue(what) {
-    if (!this.enabled) return
+    if (!this.enabled || ctx?.state !== 'running') return
     if (what === 'spring' || what === 'stars') {
       const melody =
         what === 'spring'
@@ -156,7 +178,7 @@ export const audio = {
     tune.forEach((x, i) => melody(x, i * 0.161))
   },
   tick(s) {
-    if (!this.enabled) return
+    if (!this.enabled || ctx?.state !== 'running') return
     const t = s.t,
       dist = Math.hypot(s.x - 5.73, Math.max(0, Math.abs(s.z - s.rail.z) - 10))
     const indoors = s.inside || s.mode === 'ride'

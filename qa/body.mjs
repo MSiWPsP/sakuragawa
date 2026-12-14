@@ -96,6 +96,8 @@ try {
   await warp(0)
   await warp(2)
   await key('e')
+  await step(0)
+  await page.click('[data-do="quick-ride"]')
   await step(400)
   await move('c', 1400)
   assert.equal((await shot('train')).body.pose, 'ride')

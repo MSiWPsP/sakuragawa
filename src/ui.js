@@ -339,7 +339,7 @@ export function controls(game) {
             : speech && (s.near?.id === 'resident' || s.near?.id === 'cat')
               ? ''
               : s.near?.id.startsWith('rail')
-                ? '快速坐一站'
+                ? '选站乘车 · 镇内 / 跨区'
                 : s.near?.name
     change('act', act || '', (v) => ($('action').innerHTML = v ? '<kbd>E</kbd>' + v : ''))
   }

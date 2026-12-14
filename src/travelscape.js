@@ -121,6 +121,15 @@ export function landscapes(town) {
   const root = new T.Group(),
     parts = new Map()
   scene.add(root)
+  // One coordinate frame for the town, both station approaches and the moving route.
+  root.add(town)
+  const approaches = new T.Group()
+  for (const line of [3, 4]) {
+    for (let i = 1; i <= 3; i++) approaches.add(section(line, i).group)
+  }
+  root.add(approaches)
+  peaks.rotation.y = 1.55
+  peaks.position.set(0, 0, -164)
   const birds = flock()
   const rural = countryLife(root)
   rural({}, 0)
@@ -139,7 +148,7 @@ export function landscapes(town) {
   function load(line, d) {
     const center = Math.floor(d / 45)
     for (const [k, part] of parts) if (last !== line || Math.abs(k - center) > max + 1) release(k, part)
-    for (let k = Math.max(1, center - max); k <= Math.min(27, center + max); k++) {
+    for (let k = Math.max(4, center - max); k <= Math.min(27, center + max); k++) {
       if (parts.has(k)) continue
       const part = section(line, k)
       parts.set(k, part)
@@ -154,9 +163,11 @@ export function landscapes(town) {
     if (!line && !last) return
     if (!line) {
       for (const [key, part] of parts) release(key, part)
-      peaks.position.set(0, 0, 0)
-      peaks.rotation.y = 0
-      town.visible = true
+      peaks.position.set(0, 0, -164)
+      peaks.rotation.y = 1.55
+      root.position.set(0, 0, 0)
+      root.rotation.y = 0
+      town.visible = approaches.visible = true
       sea.visible = false
       birds(s, 0)
       rural(s, 0)
@@ -176,14 +187,16 @@ export function landscapes(town) {
     root.position.set(x, y, z).applyQuaternion(root.quaternion).multiplyScalar(-1)
     root.position.x += 5.73
     root.position.z += z
-    town.visible = d < 110
-    const outward = clamp((d - 40) / 102, 0, 1)
-    const rotation = (line === 3 ? 1.55 : 1.31) * outward
+    town.visible = d < 250
+    approaches.visible = d < 435
+    const outward = T.MathUtils.smoothstep(d, 60, 225)
+    const rotation = T.MathUtils.lerp(1.55, line === 3 ? 1.55 : 1.31, outward)
     peaks.rotation.y = rotation - yaw
-    peaks.position.set(0, -y, z * outward)
+    peaks.position.set(0, -y, T.MathUtils.lerp(-164, z, outward))
     const water = line === 3 || (d > 310 && d < 800)
-    sea.visible = water && d >= 110
+    sea.visible = water && !town.visible
     sea.position.set(0, -1.1 - y, z)
+    if (line === 3 && town.visible && d > 28 && d < 165) s.waterLevel = -1.1 - y
     if (sea.visible && (line === 3 ? d > 366 : d > 500 && d < 645)) s.waterLevel = sea.position.y
     const dark = line === 3 ? tunnel(d) : 0
     scene.fog.density = T.MathUtils.lerp(scene.fog.density, 0.008 + s.cloud * 0.009, outward)

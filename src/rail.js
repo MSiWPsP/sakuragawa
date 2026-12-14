@@ -1,3 +1,4 @@
+import { stops } from './journey.js'
 import { glazing } from './windows.js'
 import * as T from 'three'
 import { resident } from './people.js'
@@ -263,7 +264,7 @@ export function train() {
   group.position.z = -2
   return group
 }
-export const stops = [-28, -2, 34]
+export { stops }
 export function railway() {
   box(railX, -0.055, 4, 3.96, 0.109, 87, '#867772')
   for (let i = -39; i <= 47; i++) {
@@ -281,23 +282,16 @@ export function railway() {
     rod([x, 6.603, z], [4.19, 5.758, z], 0.038, dark)
     rod([railX, 5.119, z], [railX, 5.766, z], 0.032, dark)
     if (z < 45) {
-      wire([railX, 5.135, z], [railX, 5.135, z + 14], 0.02, 0.02)
-      wire([railX, 5.65, z], [railX, 5.65, z + 14], 0.31, 0.015)
-      wire([x, 6.77, z], [x, 6.77, z + 14], 0.45, 0.021)
+      const end = Math.min(z + 14, 47.5)
+      wire([railX, 5.135, z], [railX, 5.135, end], 0.02, 0.02)
+      wire([railX, 5.65, z], [railX, 5.65, end], 0.31, 0.015)
+      wire([x, 6.77, z], [x, 6.77, end], 0.45, 0.021)
     }
-  }
-  for (const z of [-39.07, 46.05]) {
-    for (let s of [-1, 1]) {
-      box(railX + s * 0.73, 0.347, z, 0.145, 0.687, 0.168, metal)
-      box(railX + s * 0.618, 0.681, z, 0.418, 0.229, 0.21, paint)
-    }
-    box(railX, 0.68, z, 1.969, 0.228, 0.176, cream)
-    collider(railX, z, 2.02, 0.21)
   }
   for (let [a, b] of [
-    [-39, -19],
+    [-40.28, -19],
     [-14, 10],
-    [16, 45],
+    [16, 48],
   ]) {
     for (let x of [3.56, 7.59]) {
       collider(x, (a + b) / 2, 0.14, b - a, 'rail fence')
@@ -408,7 +402,18 @@ function platform(z, name) {
       for (let k of [-0.8, 0.8]) box(s * 3.78 + k, 0.35, -0.52, 0.087, 0.4, 0.47, iron)
       collider(s * 3.78, -0.52, 2, 0.63)
     }
-    action(0, 0.66, 5.4, 'rail' + stops.indexOf(z), '乘坐樱川电车')
+    // Show both destinations from the street as well as from the tracks.
+    plane(
+      0,
+      2.49,
+      0.234,
+      3.98,
+      0.73,
+      label('← 稲穂原   七里海岸 →', '#155663', cream, 5.45, { size: 0.51 }),
+      0xffffff,
+      pi,
+    )
+    action(0, 0.66, 7.6, 'rail' + stops.indexOf(z), '选站乘车')
   })
 }
 
@@ -507,8 +512,7 @@ function handrails() {
       })
       strap.position.set(x, y, z)
       effects.push((s) => {
-        strap.rotation.z =
-          !s.quietMotion && s.rail.travel ? 0.121 * Math.sin(s.t * 2.7 + z * 0.11) : 0
+        strap.rotation.z = !s.quietMotion && s.rail.travel ? 0.121 * Math.sin(s.t * 2.7 + z * 0.11) : 0
       })
     }
   }

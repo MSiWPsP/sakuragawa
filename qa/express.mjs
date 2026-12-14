@@ -52,7 +52,9 @@ try {
     await step(0)
     await click('#excursion')
     if (line === 3) await shot('ticket')
-    await click('[data-do="express' + line + '"]')
+    let boarding = await click('[data-do="express' + line + '"]')
+    for (let n = 0; n < 35 && boarding.tram.waiting >= 0; n++) boarding = await step(900)
+    assert.equal(boarding.express?.line, line)
     await shot('cabin' + line, 900)
     if (line === 4) {
       await key('b')

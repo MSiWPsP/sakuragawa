@@ -259,7 +259,7 @@ try {
   await tap('#locator')
   await tap('#index [data-to="2"]')
   await capture('touchStation')
-  await tap('#secondary')
+  await tap('#action')
   await pick('dest-2')
   await capture('touchRoute')
   await pick('depart')

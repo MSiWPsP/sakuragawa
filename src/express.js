@@ -1,6 +1,6 @@
 import { clamp, pi, mix } from './kit.js'
 import { audio } from './sound.js'
-import { recordRide, stations } from './journey.js'
+import { recordRide, stations, stops } from './journey.js'
 
 export const length = 1080
 export const lines = {
@@ -14,7 +14,8 @@ export const lines = {
     hint: '穿山隧道 · 跨海长桥 · 白灯塔',
     stages: [
       [0, '樱川町'],
-      [52, '海湾人家'],
+      [38, '潮风水道'],
+      [110, '海湾人家'],
       [241, '青岬隧道'],
       [369, '出海口'],
       [450, '潮见大桥'],
@@ -23,7 +24,8 @@ export const lines = {
       [1035, '七里海岸'],
     ],
     bends: [0, 0, 11, 3, -13, -8, 17, 28, 6, -9, -7, 0, 0],
-    heights: [0, 0, 2, 4, 7, 10, 12, 11, 8, 4, 1, 0, 0],
+    // Spread the descent to the lighthouse so the rails clear both ends of the level cabin.
+    heights: [0, 0, 1.8, 4, 6.4, 8.8, 10.2, 9.1, 6.8, 4.45, 2, 0, 0],
   },
   4: {
     sign: 1,
@@ -35,7 +37,8 @@ export const lines = {
     hint: '水田 · 向日葵 · 赤桥 · 风车丘',
     stages: [
       [0, '樱川町'],
-      [67, '青叶村'],
+      [49, '花见堤'],
+      [94, '青叶村'],
       [181, '镜田'],
       [336, '向日葵坡'],
       [508, '红川铁桥'],
@@ -47,12 +50,18 @@ export const lines = {
     heights: [0, 0, 1, 2, 3, 5, 7, 6, 4, 2, 1, 0, 0],
   },
 }
-export const stationZ = (id) => -2 + (lines[id]?.sign || 0) * length
+export const stationZ = (id) => stops[id] ?? stops[1] + lines[id].sign * length
 export const lineOf = (s) => s.express?.line || s.region || 0
 export const localZ = (s) => s.z - stationZ(s.region)
-export const stage = (line, d) => lines[line].stages.filter(([x]) => x <= d).at(-1)[1]
+export function stage(line, d) {
+  const z = Z(line, d)
+  if (Math.abs(z - stops[0]) < 10) return stations[0]
+  if (Math.abs(z - stops[2]) < 10) return stations[2]
+  return lines[line].stages.filter(([x]) => x <= Math.max(0, d)).at(-1)[1]
+}
 export const tunnel = (d) => clamp(Math.min((d - 241) / 10, (369 - d) / 10), 0, 1)
-export const onBridge = (line, d) => (line === 3 ? d > 370 && d < 765 : d > 508 && d < 640)
+export const onBridge = (line, d) =>
+  line === 3 ? (d >= 39 && d < 104) || (d > 370 && d < 765) : d > 508 && d < 640
 // Uniform cubic Hermite spans give a straight approach and a continuous tangent.
 function spline(knots, d) {
   const t = clamp(d / 90, 0, 12),
@@ -61,7 +70,7 @@ function spline(knots, d) {
   const a = knots[j],
     b = knots[j + 1]
   const v = j <= 1 ? 0 : (b - knots[j - 1]) * 0.5,
-    w = j >= 10 ? 0 : (knots[j + 2] - a) * 0.5
+    w = j === 0 || j >= 10 ? 0 : (knots[j + 2] - a) * 0.5
   return a + (b - a) * u * u * (3 - 2 * u) + u * (1 - u) * (v * (1 - u) - w * u)
 }
 export const X = (line, d) => 5.73 + spline(lines[line].bends, d)
@@ -123,15 +132,16 @@ export function positionView(s, index) {
 }
 export function expressService(s, stop, note, panel) {
   const rail = s.rail
-  function start(line) {
+  function start(line, origin) {
     if (!lines[line] || s.express || s.mode !== 'walk' || (s.region && s.region !== line)) return
-    if (!s.region && s.near?.id !== 'rail1') return
+    if (!s.region && stops[origin] == null) return
     if (s.region && s.near?.id !== 'return') return
     panel()
     stop()
     const info = lines[line],
       back = !!s.region,
-      from = back ? line : 1,
+      from = back ? line : origin,
+      startD = back ? length : (stops[from] - stops[1]) * info.sign,
       to = back ? 1 : line
     s.started = true
     s.near = null
@@ -142,7 +152,8 @@ export function expressService(s, stop, note, panel) {
       line,
       back,
       dir: info.sign * (back ? -1 : 1),
-      d: back ? length : 0,
+      d: startD,
+      startD,
       elapsed: 0,
       wait: s.networkState ? 6 : 3,
       duration: info.duration,
@@ -204,18 +215,21 @@ export function expressService(s, stop, note, panel) {
     rail.doors = door
     // Integrate a smooth acceleration ramp followed by cruise and symmetric braking.
     const a = 13,
-      v = length / (n - a),
+      distance = e.back ? length : length - e.startD,
+      v = distance / (n - a),
       u = clamp(Math.min(t, n - t) / a, 0, 1)
     const x = Math.min(Math.max(t, 0), n - t)
     const dist = x < a ? v * a * u * u * u * (1 - u * 0.5) : v * (x - a * 0.5)
     const old = e.d
     e.velocity = v * u * u * (3 - 2 * u)
-    const outbound = t > n / 2 ? length - dist : dist
-    e.d = e.back ? length - outbound : outbound
+    const travelled = t > n / 2 ? distance - dist : dist
+    e.d = e.startD + (e.back ? -travelled : travelled)
     rail.z = Z(e.line, e.d)
     if (e.auto && t > 1.5 && !s.photo) {
       const [entry, exit] = e.line === 3 ? [207, 421] : [483, 643]
-      const u = clamp(Math.min(e.d - entry, exit - e.d) / 25, 0, 1)
+      // Look down the line through both town gates, then ease back to the window.
+      const approach = Math.min((t - 1.5) / 2, (e.d + 4) / 14, (92 - e.d) / 24)
+      const u = clamp(Math.max(approach, Math.min(e.d - entry, exit - e.d) / 25), 0, 1)
       const pan = u * u * (3 - 2 * u)
       s.seat = 0
       e.view = pan > 0.5 ? 2 : 1

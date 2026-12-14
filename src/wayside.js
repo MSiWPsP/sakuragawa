@@ -228,6 +228,115 @@ function station(line) {
     box(-17, 0.016, 0, 3.4, 0.027, 92, '#d2b982')
   }
 }
+// The town ends on a tidal inlet to the north and a cherry-lined cutting to the south.
+function gateway(line) {
+  const sea = line === 3,
+    ink = sea ? '#11627b' : '#38634f',
+    trim = sea ? '#8bced4' : '#c66b45'
+  const d = sea ? 43 : 56
+  at(X(line, d), 0, Z(line, d), sea ? 0 : pi, () => {
+    for (const side of [-1, 1]) {
+      const x = 3.24 * side
+      box(x, 2.57, 0, 0.29, 8.55, 0.37, ink)
+      box(x, -0.64, 0, 0.69, 2.49, 0.89, '#9c9990')
+      for (const h of [0.72, 5.98, 6.92]) box(x, h, 0, 0.42, 0.17, 0.48, trim)
+      rod([x, 4.67, 0], [side * 1.67, 6.57, 0], 0.119, ink)
+      box(x, 5.54, 0.28, 0.23, 0.42, 0.21, '#ffdf86', glow)
+      box(x, 5.79, 0.28, 0.33, 0.08, 0.31, ink)
+    }
+    box(0, 6.46, 0, 7.56, 0.35, 0.32, ink)
+    box(0, 6.6, 0.08, 4.55, 1.21, 0.43, ink)
+    box(0, 7.23, 0.07, 4.86, 0.096, 0.66, trim)
+    plane(
+      0,
+      6.68,
+      0.303,
+      4.44,
+      0.96,
+      label(sea ? '七 里 海 岸' : '稲 穂 原', ink, cream, 4.625, { size: 0.7, font: 'jp' }),
+    )
+    plane(
+      0,
+      6.155,
+      0.304,
+      4.44,
+      0.23,
+      label(sea ? 'S04    SHICHIRI   BEACH' : 'S05    INAHOHARA', ink, '#ffdf86', 19, { size: 0.84 }),
+    )
+  })
+  if (sea) {
+    // Parallel steel ribs of the approach span are outside the catenary.
+    for (const side of [-1, 1]) {
+      const x = 5.73 + side * 3.24
+      let last
+      for (let j = 0; j <= 22; j++) {
+        const z = Z(line, 43 + 2 * j),
+          h = 0.28 + 8.6 * sin((pi * j) / 22)
+        const p = [x, h, z]
+        if (last) rod(last, p, 0.203, ink, 0.203, detail, 8)
+        if (j % 2 === 0) {
+          rod([x, -0.45, z], p, 0.08, trim)
+          box(x, -0.34, z, 0.53, 0.38, 0.51, ink)
+          if (h > 7) box(0.5 * (x + 5.73), h, z, 3.24, 0.21, 0.27, ink)
+        }
+        last = p
+      }
+      box(x, -0.46, Z(line, 65), 0.4, 0.76, 45, ink)
+    }
+  } else {
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 11; i++) {
+        const z = Z(line, 51 + 4.35 * i)
+        const x = 5.73 + side * (5.4 + 0.52 * sin(i * 3))
+        if (i >= 8 && i % 2 === 0) tree(x, 0, z, 6.7 + 1.6 * cos(i * 2 + side), true)
+        for (let j = -2; j <= 2; j++) {
+          tuft(x - side * 1.5, 0.51, z + j, 0.8 + 0.14 * cos(i + j), '#608447')
+          tuft(x - side * 2, 0.76, z + j, 0.27, j % 2 ? '#f6bd49' : '#fff2b7')
+        }
+        if (i % 2 === 1 && i !== 1) {
+          box(x - side * 2.27, 1.23, z, 0.13, 2.46, 0.13, wood)
+          box(x - side * 2.27, 2.32, z, 0.42, 0.58, 0.42, '#ffdc97', glow)
+          box(x - side * 2.27, 2.67, z, 0.61, 0.12, 0.61, ink)
+        }
+      }
+    }
+  }
+}
+
+// Anchor each stay on the actual curved deck, not the tangent at the tower.
+function deckPoint(line, d, offset, height) {
+  const yaw = heading(line, d)
+  return [X(line, d) + offset * cos(yaw), Y(line, d) + height, Z(line, d) - offset * sin(yaw)]
+}
+function tower(d) {
+  const line = 3
+  at(X(line, d), Y(line, d), Z(line, d), heading(line, d), () => {
+    for (const k of [-1, 1]) {
+      box(k * 4.35, 3.1, 0, 0.85, 34.78, 1.51, white)
+      box(k * 4.35, 0, 0, 1.13, 1.17, 1.94, '#468391')
+      box(k * 4.35, 20.63, 0, 0.3, 0.3, 0.3, '#ff5f40', glow)
+    }
+    box(0, 18, 0, 9.48, 0.92, 1.1, cream)
+    box(0, -0.94, 0, 9.48, 1.21, 2.01, '#638394')
+  })
+  for (const k of [-1, 1])
+    for (const f of [-1, 1])
+      for (let j = 1; j <= 5; j++) {
+        const end = d + f * j * 6
+        rod(
+          deckPoint(line, d, k * 4.35, 20 - j * 0.7),
+          deckPoint(line, end, k * 3.57, 0.11),
+          0.065,
+          cream,
+          0.065,
+          detail,
+          6,
+        )
+        at(X(line, end), Y(line, end), Z(line, end), heading(line, end), () => {
+          box(k * 3.57, -0.13, 0, 0.43, 0.58, 0.51, '#438696')
+        })
+      }
+}
 function track(line, a, b) {
   const sea = line === 3
   for (let d = a; d < b; d += 1.5) {
@@ -241,14 +350,21 @@ function track(line, a, b) {
       under = sea && t > 239 && t < 371
     const pitch = -Math.atan((Y(line, t + 0.75) - Y(line, t - 0.75)) / span) * lines[line].sign
     at(x, y, z, yaw, () => {
-      box(0, -0.38, 0, 4.33, 0.729, span + 0.22, bridge ? '#638394' : '#7e7672', detail, pitch)
+      if (sea && bridge) {
+        const width = t < 100 ? 6.52 : 7.61
+        box(0, -0.44, 0, width, 0.62, span + 0.15, '#457284', detail, pitch)
+        for (const k of [-1, 1])
+          box(k * (width / 2 - 0.15), -0.14, 0, 0.23, 0.29, span + 0.14, '#90b7bf', detail, pitch)
+      }
+      box(0, -0.35, 0, 4.33, 0.729, span + 0.22, bridge ? '#638394' : '#7e7672', detail, pitch)
       for (let j of [-0.37, 0.37]) box(0, 0.019, j, 2.44, 0.081, 0.244, wood, detail, pitch)
       for (let k of [-1, 1]) {
         box(k * 0.79, 0.085, 0, 0.111, 0.121, span, '#a6a4a0', detail, pitch)
         if (bridge) {
-          box(k * 1.97, 0.74, 0, 0.085, 1.49, 0.092, cream, detail)
-          for (let h of [0.31, 1.36])
-            box(k * 1.97, h, 0, 0.085, 0.086, span + 0.031, cream, detail, pitch)
+          const railEdge = k * (sea ? 2.74 : 1.97)
+          if (Math.floor(t / 1.5) % 2 === 0) box(railEdge, 0.5, 0, 0.085, 1.37, 0.092, cream, detail)
+          for (let h of [0.31, 1.1])
+            box(railEdge, h, 0, 0.085, 0.078, span + 0.045, cream, detail, pitch)
           if (!sea) {
             const j = Math.floor(t / 6) % 2
             box(k * 2.73, 6.11, 0, 0.452, 0.478, span + 0.24, red)
@@ -299,30 +415,26 @@ function track(line, a, b) {
         }
       }
       if (bridge && Math.floor(t / 1.5) % 10 === 0) box(0, -9, 0, 3.47, 17.52, 1.448, '#bcb7ab')
-      if (sea && t > 450 && t < 750 && Math.floor(t / 1.5) % 54 === 0) {
-        for (const k of [-1, 1]) {
-          box(k * 3.67, 3.1, 0, 0.784, 34.78, 1.51, white)
-          for (let f of [-1, 1])
-            for (let j = 1; j <= 5; j++)
-              rod([k * 3.67, 20 - j * 0.7, 0], [k * 2.51, 0, j * 6 * f], 0.065, cream, 0.066, detail, 5)
-        }
-        box(0, 18, 0, 8, 0.92, 1.1, cream)
-      }
     })
   }
-  for (let d = a; d < b; d += 15) {
+  if (sea) for (const d of [486, 567, 648, 729]) if (d >= a && d < b) tower(d)
+  for (let d = Math.ceil(a / 15) * 15; d < b; d += 15) {
     const x = X(line, d),
       y = Y(line, d),
       z = Z(line, d)
     if (sea && d > 240 && d < 370) continue
     if (d < 1051 || d > 1109) {
-      box(x + 2.22, y + 3, z, 0.132, 6.3, 0.139, steel)
-      box(x + 0.88, y + 5.91, z, 3.59, 0.128, 0.132, steel)
-      rod([x + 2.22, y + 4.6, z], [x + 0.81, y + 5.91, z], 0.049, steel)
+      at(x, y, z, heading(line, d), () => {
+        const offset = sea && onBridge(line, d) ? 2.36 : 2.22
+        box(offset, 3, 0, 0.132, 6.3, 0.139, steel)
+        box(0.88, 5.91, 0, 3.59, 0.128, 0.132, steel)
+        rod([offset, 4.6, 0], [0.81, 5.91, 0], 0.049, steel)
+        rod([0, 5.135, 0], [0, 5.91, 0], 0.029, steel)
+      })
     }
     rod(
-      [x, y + 5.39, z],
-      [X(line, d + 15), Y(line, d + 15) + 5.39, Z(line, d + 15)],
+      [x, y + 5.135, z],
+      [X(line, d + 15), Y(line, d + 15) + 5.135, Z(line, d + 15)],
       0.026,
       steel,
       0.026,
@@ -341,6 +453,7 @@ function earth(line, a, b) {
   const bank = (x, t) => {
     const r = Math.abs(x)
     const hills =
+      (sea ? T.MathUtils.smoothstep(t, 112, 180) : 1) *
       clamp((r - 40) / 65, 0, 1) *
       (17 +
         8 * sin(t * 0.033 + x * 0.023) +
@@ -351,6 +464,8 @@ function earth(line, a, b) {
       if (r < 42) return [0, sea && x < -19 ? '#ebce9e' : sea ? '#95af63' : '#9bba4e']
     }
     if (sea) {
+      if (t < 96) return [-3, '#456d6a']
+      if (t < 114 && r > 3) return [Math.max(-3, (t - 114) * 0.2 - 0.03 * Math.min(r, 28)), '#ad9e76']
       if (t >= 370 && t < 760) return [-3, '#456d6a']
       if (t >= 760 && x < -5) return [-2, '#bcaf84']
       const rise = clamp(Math.min((t - 184) / 62, (411 - t) / 52), 0, 1)
@@ -532,7 +647,7 @@ function props(line, a, rand, rotors) {
     const d = a + 5 * j,
       x = X(line, d),
       z = Z(line, d)
-    if (d >= 51 && d <= 180) {
+    if (d >= (sea ? 115 : 90) && d <= 180) {
       if (j % 3 === 0) {
         const p = x - 5.92
         tube(p, 3.63, z, 0.1, 7.26, steel, 0.088, 8)
@@ -627,10 +742,19 @@ export function section(line, index) {
     rand = seed(45 * line + index * 1099),
     rotors = []
   const group = moving(() => {
+    if (index === 1) {
+      gateway(line)
+      rod(
+        [5.73, 5.135, line === 3 ? -39 : 47.5],
+        [5.73, 5.135, Z(line, line === 3 ? 45 : 60)],
+        0.024,
+        steel,
+      )
+    }
     track(line, index === 1 && line === 3 ? 37.5 : index === 1 ? 49.5 : a, b)
     props(line, a, rand, rotors)
   })
-  group.add(earth(line, index === 1 && line === 3 ? 39 : a, b))
+  group.add(earth(line, index === 1 ? (line === 3 ? 39 : 51) : a, b))
   if (line === 4 && ((a >= 180 && a < 495) || (a >= 675 && a < 1025) || a === 1035 || a === 1080))
     fields(group, a, rand)
   return { group, rotors, grass: group.children.find((o) => o.isInstancedMesh) }

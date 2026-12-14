@@ -358,7 +358,15 @@ export function lots() {
   }
   for (let i = 0; i < 60; i++) {
     pine(pick([-1, 1]) * rnd(44.6, 50), rnd(-37, 51), rnd(0.89, 1.89))
-    if (i % 2 === 0) pine(rnd(-47, 46), rnd(48, 54), rnd(0.94, 2.11))
+    if (i % 2 === 0) {
+      const x = rnd(-47, 46)
+      pine(Math.abs(x - 5.73) < 10 ? x - 23 : x, rnd(48, 54), rnd(0.94, 2.11))
+    }
+  }
+  for (const side of [-1, 1]) {
+    for (const z of [50.6, 59.1, 67.6, 76.1]) {
+      tree(5.73 + side * (5.55 + 0.42 * Math.cos(z)), z, 1.02 + 0.14 * Math.sin(z + side))
+    }
   }
   for (let z of [-25, -5, 7.7, 21.3, 35]) tree(21.78, z, rnd(1.05, 1.36), z !== -5)
   for (let z of [-28, -4, 3, 17, 24, 43]) tree(29.896, z, rnd(0.93, 1.207), z !== 3)

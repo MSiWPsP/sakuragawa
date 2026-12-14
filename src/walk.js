@@ -276,6 +276,7 @@ export function walk(screen, life) {
     clearTrip()
   }
   function board() {
+    if (s.trip?.to >= 3) return express.start(s.trip.to, rail.i)
     s.waiting = -1
     s.mode = 'ride'
     if (s.trip) rail.dir = Math.sign(s.trip.to - rail.i)
@@ -304,7 +305,7 @@ export function walk(screen, life) {
         rail.dir = Math.sign(from - rail.i)
         rail.timer = Math.min(rail.timer, 0.48)
       }
-      note('已候车 · 到站后自动上车')
+      note((to >= 3 ? destinations[to] + '方向' : '已候车') + ' · 到站后自动上车')
     }
   }
   function secondary() {
@@ -365,8 +366,7 @@ export function walk(screen, life) {
     if (a.id.startsWith('visit-')) return venue(a.id.slice(6))
     s.started = true
     if (a.id.startsWith('rail')) {
-      const i = Number(a.id.slice(-1))
-      requestTrain(i)
+      secondary()
       return
     }
     if (a.id === 'checkout') {
@@ -432,7 +432,6 @@ export function walk(screen, life) {
         note(s.speech, 2.57)
         break
       case 'river':
-        if (!audio.enabled) audio.toggle()
         note('花瓣顺水漂向了海湾')
         s.yaw = 0
         s.pitch = -0.074
@@ -590,7 +589,7 @@ export function walk(screen, life) {
           note(room.name + ' · ' + room.tip, 2.2)
         }
         s.room = room || null
-        if (s.waiting >= 0 && Math.hypot(s.x - 8.71, s.z - stops[s.waiting]) > 6) {
+        if (s.waiting >= 0 && (s.x < 7.6 || s.x > 11.6 || Math.abs(s.z - stops[s.waiting]) > 7.35)) {
           clearTrip()
           note('已离开站台')
         }
@@ -598,7 +597,8 @@ export function walk(screen, life) {
           near = null
         for (let a of interactions) {
           const dis = Math.hypot(s.x - a.x, s.z - a.z) / a.r
-          if (a.id.startsWith('rail') && s.x < 7.68) continue
+          if (a.id.startsWith('rail') && (s.x < 7.68 || s.x > 11.3 || Math.abs(s.z - a.z) > 7.1))
+            continue
           if (dis < best) {
             best = dis
             near = a
@@ -667,7 +667,15 @@ export function walk(screen, life) {
       panel('pass')
       return
     }
-    if (id === 'express3' || id === 'express4') return express.start(+id.at(-1))
+    if (id === 'express3' || id === 'express4' || id === 'quick-ride') {
+      const line = Number(id.at(-1))
+      if (s.region) return express.start(line)
+      const from = platform(s)
+      if (s.panel !== 'pass' || from < 0 || s.waiting >= 0) return
+      panel()
+      requestTrain(from, id === 'quick-ride' ? undefined : line)
+      return
+    }
     if (id === 'guided' && s.express) {
       panel()
       s.express.auto = true
@@ -819,6 +827,7 @@ export function walk(screen, life) {
       return
     }
     if (s.panel === 'pass') {
+      if (k === 'Digit4' || k === 'Digit5') return command('express' + (Number(k.at(-1)) - 1))
       if (/^Digit[123]$/.test(k)) command('dest-' + (Number(k.slice(-1)) - 1))
       if (k === 'KeyE' || k === 'Enter') {
         command('depart')

@@ -120,6 +120,8 @@ try {
   await jump(2)
   await shot('station')
   await key('e')
+  expect((await step(0)).mode === 'pass', 'station choice')
+  await click('[data-do="quick-ride"]')
   s = await step(4250)
   await shot('car')
   expect(s.mode === 'ride' && s.tram.travel, 'ride')

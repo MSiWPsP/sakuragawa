@@ -190,6 +190,7 @@ function start() {
     if (mobile && !software && resolution.sample(elapsed)) resizeBuffer()
     advance(dt)
   }
+  audio.start()
   draw()
   const splash = document.getElementById('loading')
   requestAnimationFrame(() => {

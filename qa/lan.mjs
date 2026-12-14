@@ -104,7 +104,8 @@ try {
     await p.click('#excursion')
     await state(p)
     await p.click('[data-do="express3"]')
-    await state(p, 150)
+    let boarding = await state(p, 150)
+    for (let n = 0; n < 35 && boarding.tram.waiting >= 0; n++) boarding = await state(p, 900)
     await wait(p, () => JSON.parse(render_game_to_text()).express?.run > 0)
   }
   await wait(a, () => JSON.parse(render_game_to_text()).lan.peers[0]?.service === 3)

@@ -217,10 +217,17 @@ function canal() {
 }
 function shore() {
   for (let x = -47; x < 46; x += 2) {
+    if (x > 3.5 && x < 7.7) continue
     box(x, 0.471, -40.267, 0.098, 1.082, 0.11, cream)
     if (x % 8 === -1) shade(x, -40.267, 0.664, 0.578)
   }
-  for (let y of [0.334, 0.948]) box(-0.731, y, -40.28, 93.365, 0.059, 0.076, cream)
+  for (let y of [0.334, 0.948]) {
+    for (const [a, b] of [
+      [-47, 3.56],
+      [7.59, 45],
+    ])
+      box((a + b) / 2, y, -40.28, b - a, 0.059, 0.076, cream)
+  }
   for (let x of [-35, -11, 17, 34]) {
     at(x, 0, -38.15, pi, () => {
       for (let j = 0; j < 4; j++) box(0, 0.504, j * 0.137 - 0.205, 2.377, 0.095, 0.121, wood)
@@ -255,6 +262,7 @@ function shore() {
   for (let j = 0; j < 11; j++) {
     let x = rnd(-90, 105),
       z = rnd(-113, -61)
+    if (x > -14 && x < 35) x -= 54
     const rotation = rnd(-0.73, 0.73)
     const sailboat = moving(() => {
       box(0, -0.886, 0, 6.116, 0.66, 1.938, cream)
@@ -340,7 +348,23 @@ function townEdge() {
   }
   at(-44.08, 0, 3.59, pi / 2, () => wall(88.421))
   at(44.081, 0, 3.59, -pi / 2, () => wall(88.421))
-  at(0.04, 0, 47.842, pi, () => wall(88.152))
+  // The back gardens end at the railway cutting, leaving the south line open.
+  for (const [a, b] of [
+    [-44, -5],
+    [16, 44],
+  ])
+    at((a + b) / 2, 0, 47.842, pi, () => wall(b - a))
+  for (const [a, b] of [
+    [-5, 3.56],
+    [7.59, 16],
+  ]) {
+    for (let i = 0; i <= 6; i++) {
+      const x = a + ((b - a) * i) / 6
+      box(x, 0.49, 47.86, 0.12, 1, 0.12, wood)
+      bush(x, 48.64, 0.96, 0, i % 2 === 0)
+    }
+    for (const y of [0.38, 0.81]) box((a + b) / 2, y, 47.86, b - a, 0.12, 0.11, wood)
+  }
   // Different depths of treetops soften the edge of town.
   for (let k of [-1, 1]) {
     for (let j = 0; j < 21; j++) {
@@ -349,15 +373,16 @@ function townEdge() {
     }
   }
   for (let j = 0; j < 19; j++)
-    lump(
-      j * 5.64 - 49,
-      2.533,
-      62,
-      9.503,
-      rnd(5.182, 11.83),
-      12.292,
-      pick(['#5e8063', '#4d7454', '#618461']),
-    )
+    if (Math.abs(j * 5.64 - 49 - 5.73) > 32)
+      lump(
+        j * 5.64 - 49,
+        2.533,
+        62,
+        9.503,
+        rnd(5.182, 11.83),
+        12.292,
+        pick(['#5e8063', '#4d7454', '#618461']),
+      )
 }
 function lanternWalk() {
   // A line of paper lanterns along the river, and over the shopping lanes.

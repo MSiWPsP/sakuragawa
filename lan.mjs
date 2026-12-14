@@ -63,8 +63,10 @@ export async function host({ address = '127.0.0.1', port = 0 } = {}) {
         return reply(204)
       }
       const region = msg.region ?? 0,
-        service = msg.service ?? 0
+        service = msg.service ?? 0,
+        origin = msg.origin ?? 1
       if (
+        ![0, 1, 2, 3, 4].includes(origin) ||
         ![0, 3, 4].includes(region) ||
         ![0, 3, 4, -3, -4].includes(service) ||
         (service && (mode !== 'ride' || (service > 0 ? region !== 0 : region !== -service)))
@@ -100,6 +102,7 @@ export async function host({ address = '127.0.0.1', port = 0 } = {}) {
           (p) =>
             p !== self &&
             p.visit.service === service &&
+            p.visit.origin === origin &&
             now - p.visit.run < (Math.abs(service) === 3 ? 114000 : 122000),
         )
         self.visit.run = other?.visit.run ?? now
@@ -112,6 +115,7 @@ export async function host({ address = '127.0.0.1', port = 0 } = {}) {
         speed,
         mode,
         region,
+        origin,
         service,
         seated: msg.seated === true,
         shade: shade === true,

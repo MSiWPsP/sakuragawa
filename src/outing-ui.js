@@ -110,7 +110,8 @@ function route(s) {
     hops = Math.abs(to - from)
   return `${art}<div class="pad"><small>SAKURAGAWA RAILWAY　/　305</small>
   <h1>樱川线 · 乘车券</h1>
-  ${from === 1 ? `<p>观光列车 · 选择线路直接上车</p>${excursion(3)}${excursion(4)}<small>镇内普通列车</small>` : ''}
+  <p>${stations[from]}出发 · ${s.rail.i === from && !s.rail.travel ? '选择观光线直接上车' : '选线候车，列车进站后自动上车'}</p>
+  ${excursion(3)}${excursion(4)}<small>镇内普通列车</small>
   <div class="route">${stations
     .slice(0, 3)
     .map(
@@ -126,6 +127,7 @@ function route(s) {
   <span>${hops} 站 · ${hops === 2 ? '经停樱川町' : to === 0 ? '海滨方向' : to === 2 ? '花见方向' : '站前商店街'}</span>
   <i class="rubber">桜川線<br>当日限</i></div>
   ${wide('depart', s.rail.i === from && !s.rail.travel ? '领取车票并上车　→' : '领取车票并候车　→')}
+  ${button('quick-ride', '搭乘普通车 · 只坐一站', 'textBtn')}
   <footer>免费乘车 · 途中可坐下看风景，到站自动下车。</footer></div>`
 }
 function venue(s, icon) {
@@ -208,7 +210,7 @@ export function outingUI(s, change, icon) {
     : s.region
       ? '区域地图'
       : origin >= 0 && s.waiting < 0
-        ? '选站乘车'
+        ? ''
         : s.inside
           ? '挑选商品'
           : coffeeInHand(s)
@@ -247,7 +249,7 @@ export function outingUI(s, change, icon) {
     $('trip').hidden = !label
     $('trip').innerHTML = label
       ? icon('train') +
-        `<div><small>桜川線　${trip ? '开往 ' + stations[s.trip.to] : 'SAKURA LINE'}</small><b>${label}</b></div>`
+        `<div><small>桜川線　${trip ? '开往 ' + stations[s.trip.to] : s.waiting >= 0 && s.trip ? '候车 · ' + stations[s.trip.to] : 'SAKURA LINE'}</small><b>${label}</b></div>`
       : ''
   })
   $('trip').style.setProperty('--done', trip && r.travel ? (1 - r.timer / r.duration) * 100 + '%' : '0%')
