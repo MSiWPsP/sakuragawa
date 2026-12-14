@@ -2,6 +2,7 @@ import { clamp, pi, mix } from './kit.js'
 import { audio } from './sound.js'
 import { recordRide, stations, stops } from './journey.js'
 import { venueFits } from './terminal-venues.js'
+import { beachHeight, pierFits, pierHeight, pierView } from './harbor-pier.js'
 import { inahoFits } from './inaho-town.js'
 import { stationGuideNear, stationGuideFits } from './trail-guides.js'
 
@@ -96,14 +97,14 @@ export const sightsOutside = {
 export function ground(s, x, z) {
   const dz = z - stationZ(s.region)
   if (x > 7.6 && x < 11.5 && Math.abs(dz) < 11) return 0.128
-  if (s.region === 3 && x < -21) return Math.max(-0.99, (x + 21) * 0.056)
+  if (s.region === 3 && x < -21) return pierHeight(x, dz) ?? beachHeight(x)
   return 0
 }
 export function regionalFits(s, x, z) {
   const t = z - stationZ(s.region)
   if (!stationGuideFits(s.region, x, t)) return false
   if (
-    x < (s.region === 3 ? -38 : -42) ||
+    (s.region !== 3 && x < -42) ||
     x > (s.region === 3 ? 46 : 41) ||
     Math.abs(t) > (s.region === 3 ? 49 : 41)
   )
@@ -112,6 +113,7 @@ export function regionalFits(s, x, z) {
   if (Math.abs(x - 10.91) < 0.42 && Math.abs(t) < 11 && Math.abs(t - Math.round(t / 5) * 5) < 0.46)
     return false
   if (s.region === 3) {
+    if (!pierFits(x, t)) return false
     if (Math.hypot(x + 27, t + 20) < 2.2) return false
     if (x > 16 && [-31, -8, 25, 35].some((k) => Math.abs(t - k) < 3.9) && x < 25) return false
     if (!venueFits(s.region, x, t)) return false
@@ -126,6 +128,8 @@ export function regionalPrompt(s) {
   if (stationGuideNear(s.region, s.x, t)) return { id: 'trail-guide', name: '看车站散步指南' }
   if (s.x > 7.5 && Math.hypot(s.x - 9.6, Math.max(0, Math.abs(t) - 5)) < 5)
     return { id: 'return', name: '乘车返回樱川町' }
+  if (s.region === 3 && Math.abs(s.x - pierView[0]) < 1.5 && Math.abs(t - pierView[1]) < 0.95)
+    return { id: 'look', name: '在旧栈桥看红帆', yaw: 2.04, pitch: -0.05 }
   const item = sightsOutside[s.region].find(([x, z]) => Math.hypot(x - s.x, t - z) < 4)
   return item ? { id: 'look', name: '欣赏' + item[2], yaw: item[3], pitch: item[4] } : null
 }

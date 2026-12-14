@@ -1,3 +1,4 @@
+import { pier, beachHeight } from './harbor-pier.js'
 import {
   at,
   box,
@@ -221,14 +222,28 @@ function signpost(x, z, yaw, title) {
   })
 }
 function harborLanding() {
-  for (let i = 0; i < 17; i++) {
-    const x = -35.8 - i * 0.44
-    b(x, -0.63, -29.4, 0.43, 0.105, 1.44, i % 3 ? '#9d7855' : '#ac8463')
-    if (i % 4 === 0)
-      for (const k of [-1, 1]) tube(x, -1.03, -29.4 + k * 0.64, 0.087, 0.89, wood, 0.073, 8, detail)
+  const { z, start, landing, end, half, y } = pier
+  const rise = y - beachHeight(start)
+  const length = start - landing
+  box((start + landing) / 2, y - rise / 2 - 0.043, z, Math.hypot(length, rise) + 0.04, 0.08,
+    half * 2, '#977354', detail, 0, 0, -Math.atan(rise / length))
+  const span = landing - end
+  for (let i = 0; i < 16; i++) {
+    const x = end + ((i + 0.5) * span) / 16
+    b(x, y - 0.048, z, span / 16 - 0.012, 0.096, half * 2, i % 3 ? '#aa855e' : '#926f54')
   }
-  // The same red sail seen from the bridge is tied up here, outside the
-  // playable shore; the footpath and the existing beach remain unobstructed.
+  for (const side of [-1, 1]) {
+    const railZ = z + side * (half - 0.06)
+    b((end + landing) / 2, y + 0.75, railZ, span, 0.075, 0.08, wood)
+    for (let i = 0; i < 5; i++) {
+      const x = end + 0.13 + (i * (span - 0.26)) / 4
+      b(x, y - 0.27, railZ, 0.155, 2.15, 0.155, wood)
+      if (i === 0 || i === 4)
+        b(x, y + 0.92, railZ, 0.18, 0.21, 0.18, '#ffd399', lit)
+    }
+  }
+  b(end + 0.08, y + 0.75, z, 0.09, 0.075, half * 2, wood)
+  // The red sail from the bridge view is still moored just beyond the deck.
   at(-44.2, -1.045, -27, pi / 2, () => {
     for (const k of [-1, 1]) {
       for (let i = 0; i < 10; i++) {
@@ -275,6 +290,10 @@ export function buildHarborTown() {
   market(29.5, -17.4)
   repair()
   harborLanding()
+  b(-17.05, 0.016, pier.z, 7.9, 0.03, 1.15, '#c4aa8a', detail)
+  box(-27.85, beachHeight(-27.85) + 0.012, pier.z, 13.77, 0.031, 1.15,
+    '#c4aa8a', detail, 0, 0, Math.atan(0.056))
+  signpost(-16.25, pier.z + 1.7, pi / 2, '旧桟橋　←')
   for (let i = 0; i < (smallDevice ? 7 : 11); i++) {
     const z = -28 + i * 5.7
     crate(27.3 + (i % 3) * 0.44, z, 0.03, i % 3 ? wood : blue)
