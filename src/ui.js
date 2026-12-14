@@ -1,3 +1,4 @@
+import { seawallReading, seawallCard } from './old-seawall.js'
 import { views, localZ, stage } from './express.js'
 import { stations } from './journey.js'
 import { rooms } from './visits.js'
@@ -81,6 +82,7 @@ function mapArtwork() {
       '"/>'
   }
   r(-31, -43, 8, 95, '#8ac4cc')
+  r(-15.72, -36.12, 0.7, 0.74, '#9b5949', 0.12)
   r(15.4, 56.2, 23.6, 8, '#c89e75', 1)
   for (const x of [21.2, 33.1]) r(x - 1.5, 47, 3, 9.2, '#fffcf1')
   svg +=
@@ -175,6 +177,9 @@ export function controls(game) {
   }
   function update() {
     outingUI(s, change, icon)
+    change('seawall', seawallReading(s), (open) => {
+      $('seawallLayer').innerHTML = open ? seawallCard(s.pocket.town) : ''
+    })
     $('railStart').hidden = !!(
       s.panel ||
       s.region ||

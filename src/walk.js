@@ -17,6 +17,7 @@ import { climate, setMinute, forecast, tickClimate, climateState, weatherNames }
 import { obstacles, interactions, TAU, sin, cos, clamp, mix } from './kit.js'
 import { moveCard } from './postcards.js'
 import { inHillWalk, hillTile, hillStep } from './hanamizaka.js'
+import { seawallView } from './old-seawall.js'
 import { stops, railX } from './rail.js'
 import { heightAt, bridges } from './places.js'
 import { audio } from './sound.js'
@@ -182,6 +183,7 @@ export function walk(screen, life) {
     $('thumb').style.transform = 'translate(0,0)'
   }
   function panel(id = '') {
+    s.seawall = false
     release()
     stop()
     s.photo = false
@@ -246,6 +248,7 @@ export function walk(screen, life) {
     s.started = true
   }
   function snapMode() {
+    s.seawall = false
     s.photo = !s.photo
     s.hidden = false
     s.fov = 62
@@ -406,8 +409,12 @@ export function walk(screen, life) {
       note(s.speech, 3.35)
       return
     }
-    if (!a.id.startsWith('hill-')) audio.cue(a.id)
+    if (!a.id.startsWith('hill-') && a.id !== 'seawall') audio.cue(a.id)
     switch (a.id) {
+      case 'seawall':
+        stop()
+        Object.assign(s, seawallView(s))
+        break
       case 'fortune':
         s.fortuneTime = s.t
         s.fortune = fortunes[Math.floor(Math.random() * fortunes.length)]
@@ -662,6 +669,10 @@ export function walk(screen, life) {
           }
         }
         s.near = room ? roomPrompt(s) : shelf(s, life.prompt(s, near))
+        if (s.seawall) {
+          if (s.near?.id === 'seawall') s.near = { ...s.near, name: '收起海堤旧画' }
+          else s.seawall = false
+        }
         const beat = hillStep(s, hillTile(s.x, s.z))
         if (beat) {
           audio.cue('key' + beat.note)
@@ -1077,6 +1088,7 @@ export function describe(s, renderer) {
     audio: audio.enabled,
     locked: s.locked,
     hidden: s.hidden,
+    seawall: !!s.seawall,
     fov: s.fov,
     tram: {
       ...s.rail,
