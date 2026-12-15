@@ -3,7 +3,11 @@ import { pathToFileURL } from 'node:url'
 import { resolve } from 'node:path'
 import { chromium } from 'playwright'
 
-const browser = await chromium.launch({ headless: true, args: ['--enable-unsafe-swiftshader'] })
+const browser = await chromium.launch({
+  channel: process.env.AOBA_CHROME || undefined,
+  headless: true,
+  args: ['--enable-unsafe-swiftshader'],
+})
 try {
   const p = await browser.newPage({
     viewport: { width: 896, height: 414 },
@@ -70,13 +74,85 @@ try {
   assert.match(await p.locator('#notice').innerText(), /新茶到货|热茶/)
   if (process.env.AOBA_SHOT) await p.screenshot({ path: process.env.AOBA_SHOT })
   await press('m')
-  assert.equal(await p.locator('#land').evaluate(e => e.ownerSVGElement.getAttribute('viewBox')), '-47 40 95 93')
+  assert.equal(
+    await p.locator('#land').evaluate((e) => e.ownerSVGElement.getAttribute('viewBox')),
+    '-47 40 95 93',
+  )
   await press('m')
+  const photo = async (name) => {
+    const state = await step()
+    console.log(name, state.player, state.near, state.tea, state.area)
+    if (process.env.AOBA_DIR)
+      await p.screenshot({ path: process.env.AOBA_DIR + '/' + name + '.jpg', quality: 95 })
+  }
+  const face = async (yaw) => {
+    const angle = yaw - (await step()).yaw
+    if (Math.abs(angle) > 0.005)
+      await move(angle > 0 ? 'ArrowLeft' : 'ArrowRight', (Math.abs(angle) * 1000) / 1.806)
+  }
+  await go('x', -12.6)
+  await face(Math.PI / 2)
+  await step(4100)
+  await photo('outside')
+  await press('u')
+  assert.ok((await step()).climate.umbrella)
+  await move('w', 1730)
+  await step(3200)
+  await photo('inside')
+  const inside = await step()
+  assert.equal(inside.area, '青叶共同卖店')
+  assert.equal(inside.climate.shelter, inside.area)
+  assert.equal(inside.climate.umbrella, false)
+  assert.equal(inside.near, 'tea-brew')
+  await move('a', 269)
+  await tap('#action')
+  await step(900)
+  await photo('pour')
+  assert.equal((await step()).near, 'tea-wait')
+  assert.equal((await step()).tea.kind, '新茶')
+  await press('e')
+  assert.equal((await step()).tea.ready, false)
+  await step(2100)
+  await photo('tea')
+  assert.equal((await step()).near, 'tea-sip')
+  await tap('#action')
+  assert.equal((await step()).shopping.aobaTea, 1)
+  await face(Math.PI / 2)
+  await move('d', 512)
+  await press('e')
+  assert.equal((await step()).tea.kind, '焙茶')
+  await step(2700)
+  await press('e')
+  assert.equal((await step()).shopping.aobaTea, 3)
+  await tap('#pocket')
+  assert.match(await p.locator('body').innerText(), /青叶村茶签 · 焙茶/)
+  await photo('bag')
+  await press('i')
+  await face(Math.PI / 2)
+  const blocked = await move('s', 1200)
+  assert.ok(blocked.player[0] < -18.1, 'produce stand collision')
+  await face(0)
+  await go('z', 110.55)
+  await press('y')
+  await step(5000)
+  await face(Math.PI / 2)
+  await photo('rain')
+  await press('t')
+  await press('t')
+  await step(4600)
+  await photo('evening')
+  await move('s', 1030)
+  assert.ok((await step()).climate.umbrella)
+  await face(0)
+  await go('x', -14.8)
   await go('z', 104.2)
   await go('x', -20.25)
   await go('z', 44.8)
   assert.notEqual((await step()).area, '青叶村')
   assert.equal((await step()).shopping.rides, 0)
+  await p.reload()
+  await p.waitForFunction(() => typeof render_game_to_text === 'function')
+  assert.equal((await step()).shopping.aobaTea, 3)
   assert.deepEqual(errors, [])
   console.log('Aoba gate, railing, shop, village map and real walk back passed')
 } finally {

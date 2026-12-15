@@ -1,4 +1,5 @@
-import { aobaGate } from './aoba-walk.js'
+import { teaShop } from './aoba-shop.js'
+import { aobaGate, shop } from './aoba-walk.js'
 import * as T from 'three'
 import { coastRadius, islands, lighthouse } from './bay.js'
 import { buildHarborTown } from './harbor-town.js'
@@ -1004,7 +1005,7 @@ function aobaVillage() {
   tree(-33.6, 0, 125.1, 5.8)
   const green = '#315e56'
   // The cooperative shop's open display sits above the road facing the train.
-  at(-18.9, 0, 110.55, pi / 2, () => {
+  at(shop.x, 0, shop.z, pi / 2, () => {
     box(0, 0.151, 0, 6.85, 0.29, 4.9, '#887b6c')
     box(0, 1.43, -2.13, 6.57, 2.89, 0.14, '#eadaba')
     for (const k of [-1, 1]) {
@@ -1018,13 +1019,10 @@ function aobaVillage() {
     box(0, 2.64, 2.79, 6.66, 0.26, 0.08, green)
     for (let i = 0; i < 9; i++) {
       if (i % 2 === 0) box((i - 4) * 0.7, 2.627, 2.84, 0.28, 0.23, 0.04, '#ecc792')
-      const k = i < 5 ? -1 : 1
-      const x = k * (1.02 + (i % 5) * 0.37)
-      box(x, 1.206, 1.55, 0.28, 0.19, 0.26, i % 3 ? '#b47b49' : '#939f4d')
     }
     box(0, 2.68, 2.87, 4.02, 0.49, 0.08, green)
     plane(0, 2.68, 2.915, 3.82, 0.43, label('青葉共同売店', green, cream, 8.49, { night: 1.05 }))
-    box(0, 2.49, -0.24, 0.42, 0.27, 0.36, '#ffdfa6', lit)
+    teaShop()
     box(2.65, 0.32, 2.66, 0.56, 0.64, 0.4, red)
     box(2.65, 0.5, 2.879, 0.28, 0.035, 0.03, cream)
   })

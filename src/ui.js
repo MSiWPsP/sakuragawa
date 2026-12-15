@@ -1,4 +1,4 @@
-import { aobaMap, atAoba, onAobaPath } from './aoba-walk.js'
+import { aobaMap, atAoba, onAobaPath, shop, inShop } from './aoba-walk.js'
 import { seawallReading, seawallCard } from './old-seawall.js'
 import { views, localZ, stage } from './express.js'
 import { stations } from './journey.js'
@@ -263,7 +263,7 @@ export function controls(game) {
       'zone',
       (s.express ? stage(s.express.line, s.express.d) : s.region ? stations[s.region] : '') ||
         s.room?.name ||
-        (atAoba(s.x, s.z) ? '青叶村' : onAobaPath(s.x, s.z) ? '青叶村步道' : '') ||
+        (inShop(s.x,s.z) ? shop.name : atAoba(s.x, s.z) ? '青叶村' : onAobaPath(s.x, s.z) ? '青叶村步道' : '') ||
         (s.z >= 47.28 && s.z <= 64.2 ? '花见坂展望休憩所' : '') ||
         (s.mode === 'ride'
           ? '樱川电车'

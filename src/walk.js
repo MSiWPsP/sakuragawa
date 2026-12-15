@@ -1,4 +1,4 @@
-import { aobaFits, atAoba, onAobaPath } from './aoba-walk.js'
+import { aobaFits, atAoba, onAobaPath, shop as aobaShop, inShop, teaPrompt, teas, teaSide } from './aoba-walk.js'
 import { fieldRest } from './inaho-rest.js'
 import {
   expressService,
@@ -215,6 +215,8 @@ export function walk(screen, life) {
     s.mode = 'walk'
     s.waiting = -1
     s.sea = null
+    s.tea = null
+    s.inAobaShop = false
     s.x = to.x
     s.z = to.z
     s.yaw = to.yaw
@@ -351,6 +353,15 @@ export function walk(screen, life) {
     else if (coffeeInHand(s)) coffee(s, note)
     else if (s.room) venue(s.near?.id === 'visit-menu' ? 'chat' : 'menu')
   }
+  function finishTea() {
+    if (!s.tea) return
+    const {focus,yaw,pitch} = s.tea
+    if (s.yaw === focus[0] && s.pitch === focus[1]) {
+      s.yaw = yaw
+      s.pitch = pitch
+    }
+    s.tea = null
+  }
   function interact() {
     if (s.photo) return
     if (s.express) {
@@ -466,8 +477,34 @@ export function walk(screen, life) {
         s.speech = '喵～ 小猫蹭了蹭你的手心'
         note(s.speech, 2.57)
         break
+      case 'tea-brew': {
+        const side = teaSide(s.z)
+        s.tea = { side, start: s.t, pitch: s.pitch, yaw: s.yaw }
+        const dz = aobaShop.z + (side ? -.85 : .85) - s.z
+        const dx = s.x - (aobaShop.x - .98)
+        s.yaw = Math.atan2(dx, -dz)
+        s.pitch = -Math.atan2(.32, Math.hypot(dx, dz))
+        s.tea.focus = [s.yaw,s.pitch]
+        s.until = 0
+        audio.cue('pick')
+        break
+      }
+      case 'tea-wait':
+        break
+      case 'tea-sip': {
+        if (!s.tea || s.t - s.tea.start < 2.4) break
+        const side = s.tea.side
+        const bit = 1 << side
+        const fresh = !(s.pocket.aobaTea & bit)
+        s.pocket.aobaTea = (s.pocket.aobaTea | bit) & 3
+        finishTea()
+        audio.cue('sip')
+        savePocket(s)
+        note(fresh ? '收下「青叶村 · '+teas[side]+'」茶签，随身包里可查看。' : '喝完一杯'+teas[side]+'，把杯子放回茶盘。', 3.2)
+        break
+      }
       case 'aoba-note':
-        note(s.rain > 0.18 ? '黑板上写着：湿雨伞请靠左，热茶在里手。' : '黑板上写着：新茶到货，走田边步道回镇。', 4)
+        note(s.rain > 0.18 ? '黑板上写着：湿雨伞请靠左，热茶在里手。' : '黑板上写着：新茶到货，从中间进店，左边新茶，右边焙茶。', 4)
         break
       case 'field-rest':
         s.sea = [s.x, s.z, s.yaw, s.pitch]
@@ -723,6 +760,17 @@ export function walk(screen, life) {
         if (s.z < -34) visit(5)
         if (s.x < -22.21 && s.x > -31.68) visit(3)
         if (near?.id.startsWith('rail')) visit(2)
+        if (inShop(s.x,s.z)) {
+          if (!s.inAobaShop) {
+            audio.cue('shop')
+            note('青叶共同卖店 · 左边新茶，右边焙茶。走到茶盘前试泡。', 3)
+          }
+          s.near = teaPrompt(s)
+          s.inAobaShop = true
+        } else {
+          s.inAobaShop = false
+          finishTea()
+        }
         if (Math.hypot(s.x + 15.4, s.z - 110.55) < 1.4) s.near = { id: 'aoba-note', name: '读共同卖店的小黑板' }
       }
     }
@@ -1102,7 +1150,8 @@ export function describe(s, renderer) {
     inside: s.inside,
     region: s.region,
     express: s.express ? { ...s.express, landmark: stage(s.express.line, s.express.d) } : null,
-    area: s.region ? destinations[s.region] : atAoba(s.x, s.z) ? '青叶村' : s.room?.name || sights[s.zone].name,
+    tea: s.tea ? { kind: teas[s.tea.side], ready: s.t - s.tea.start >= 2.4 } : null,
+    area: s.region ? destinations[s.region] : inShop(s.x, s.z) ? aobaShop.name : atAoba(s.x, s.z) ? '青叶村' : s.room?.name || sights[s.zone].name,
     terminalVenue: s.terminalVenue?.name,
     local: s.region ? [s.x, localZ(s)].map((x) => +x.toFixed(2)) : undefined,
     room: s.room?.name,

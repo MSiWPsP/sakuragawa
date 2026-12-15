@@ -1597,6 +1597,22 @@ body[data-outing] :is(#sideActions, #stick, #hud, #notice:not(:empty)) {
   background: var(--accent);
   color: white;
 }
+.bagLine.teaTag {
+  border-left: 5px solid currentColor;
+  padding: 10px 14px;
+  margin: 8px 0;
+  border-radius: 3px 12px 12px 3px;
+  color: #245c50;
+  background: #e2ecdb;
+  flex-wrap: wrap;
+}
+.bagLine.teaTag.roast {
+  color: #8e452c;
+  background: #f4e2cb;
+}
+.teaTag span {
+  font: 14px serif;
+}
 .quantity button:disabled {
   opacity: 0.4;
 }

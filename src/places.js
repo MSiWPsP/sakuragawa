@@ -1,4 +1,4 @@
-import { aobaGate } from './aoba-walk.js'
+import { aobaGate, atAoba, shopHeight } from './aoba-walk.js'
 import { cat } from './cats.js'
 import { buildHillWalk, hillHeight } from './hanamizaka.js'
 import { buildOldSeawall } from './old-seawall.js'
@@ -149,6 +149,7 @@ function shrine() {
   })
 }
 export function heightAt(x, z) {
+  if (atAoba(x, z)) return shopHeight(x, z)
   if (z > 47.28) return hillHeight(x, z)
   if (x > -32 && x < -22 && bridges.some((b) => Math.abs(z - b) < 1.94))
     return 0.6 * (1 - ((x + 27) / 5) ** 2) + 0.039

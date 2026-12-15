@@ -235,6 +235,8 @@ function bag(s) {
   ${hasFlowers(p) ? `<div class="bagLine"><b>${blossoms[p.flowers]} · 花束</b>${button('visit-bouquet', '拿出')}</div>` : ''}
   ${bagCount(p) ? goods.map((g, i) => (p.bag[i] ? `<div class="bagLine">${product(g)}<b>${g.name} × ${p.bag[i]}</b>${button('carry-' + i, '拿出')}${button('eat-' + i, g.drink ? '喝掉' : '吃掉')}</div>` : '')).join('') : '<p>在春日便利店结账后，就能带上喜欢的食物去散步。</p>'}
   ${p.postcard ? `<div class="bill"><b>${cardStatus[p.postcard.phase]}</b></div>${cardPaper(p.postcard)}` : ''}
+  ${p.aobaTea & 1 ? '<div class="bagLine teaTag"><b>青叶村茶签 · 新茶</b><span>雨后嫩芽，清甜回甘</span></div>' : ''}
+  ${p.aobaTea & 2 ? '<div class="bagLine teaTag roast"><b>青叶村茶签 · 焙茶</b><span>炭火慢焙，栗香悠长</span></div>' : ''}
   ${p.hillTune === true ? '<div class="bagLine"><b>花见坂的四块彩砖 · 放学曲</b></div>' : ''}
   ${p.lastPostcard ? `<details><summary>上一张明信片与回信</summary>${cardPaper(p.lastPostcard)}</details>` : ''}
   ${townKeepsakes(p)}
@@ -266,6 +268,7 @@ export function outingUI(s, change, icon) {
     trip ||
     origin >= 0 ||
     bagCount(p) ||
+    p.aobaTea ||
     p.town.books ||
     p.town.bath ||
     p.town.bell ||
@@ -339,6 +342,7 @@ export function outingUI(s, change, icon) {
           p.rides,
           ...p.bag,
           p.sips,
+          p.aobaTea,
           p.hillTune,
           p.flowers,
           p.town.books,

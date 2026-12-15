@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { shopRoof, shop } from './aoba-walk.js'
 import { fieldRest, fieldRoof } from './inaho-rest.js'
 
 // The same footprint determines a dry patch on the road, shelter for an
@@ -30,7 +31,7 @@ export function updateShelter(s) {
             : '')
         : s.inside
           ? '便利店'
-          : s.room?.name || covered(s.x, s.z)
+          : s.room?.name || (shopRoof(s.x,s.z) ? shop.name : covered(s.x, s.z))
   s.shade = s.parasol && !s.shelter && !s.photo
 }
 export function roofTexture() {

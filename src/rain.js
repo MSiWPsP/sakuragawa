@@ -1,3 +1,4 @@
+import { shop } from './aoba-walk.js'
 import { fieldRest } from './inaho-rest.js'
 import * as T from 'three'
 import { scene, mobile } from './kit.js'
@@ -219,6 +220,7 @@ export function rainfall(camera) {
       const roofLine = s.express ? 0 : s.region
       if (roofLine !== lastRoofLine) {
         const rooms = (terminalVenues[roofLine] || []).filter((v) => v.d && v.w)
+        if (!roofLine) rooms.push({ x: shop.x+.07, z:shop.z, w:6.58, d:5.46 })
         if (roofLine === 4) rooms.push(fieldRest)
         u.terminalRoofCount.value = Math.min(rooms.length, 6)
         rooms
@@ -226,7 +228,7 @@ export function rainfall(camera) {
           .forEach((v, i) =>
             u.terminalRoofs.value[i].set(
               v.x,
-              stationZ(roofLine) + v.z,
+              (roofLine ? stationZ(roofLine) : 0) + v.z,
               (v.door === 'north' || v.door === 'south' ? v.w : v.d) / 2,
               (v.door === 'north' || v.door === 'south' ? v.d : v.w) / 2,
             ),
